@@ -76,12 +76,18 @@
         </select>
       </section>
       <section>
-        <h2>Referencia</h2>
-        <div class="fila"><button id="btnRef">Fijar referencia</button><button id="btnRefOff">Quitar</button><button
-            id="btnCal">Calibrar sensor</button></div>
+        <h2>Referencia y calibración</h2>
+        <div class="fila">
+          <button id="btnRef">Fijar referencia</button>
+          <button id="btnRefOff">Quitar</button>
+        </div>
+        <div class="fila">
+          <button id="btnCalDmp">Calibrar IMU/DMP</button>
+          <button id="btnCalMag">Calibrar Mag (20s)</button>
+        </div>
         <p class="nota" id="refEstado"></p>
-        <p class="nota">Fijar referencia alinea las dos manos en pantalla. Calibrar sensor le pide al firmware
-          recalcular los offsets: dejá el guante quieto.</p>
+        <p class="nota"><b>Calibrar IMU/DMP:</b> recalcula offsets de acel./giro (dejar quieto). <b>Calibrar Mag:</b> rotación
+          libre en 3D durante 20 s.</p>
       </section>
       <section>
         <h2>Gráficos</h2>

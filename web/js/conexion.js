@@ -17,6 +17,17 @@ export function crearConexion(onDato, onEstado) {
       ws.onmessage = e => {
         try {
           const d = JSON.parse(e.data);
+          if (d.estado) {
+            const textos = {
+              calibrando_dmp: 'Calibrando DMP: dejá el guante quieto...',
+              listo_dmp: 'DMP calibrado.',
+              calibrando_mag: 'Calibrando magnetómetro: girá el guante en todos los ejes durante 20 s...',
+              listo_mag: 'Magnetómetro calibrado.',
+              error_mag: 'Calibración insuficiente: girá el guante en los tres ejes.'
+            };
+            onEstado('aviso', textos[d.estado] || '');
+            return;
+          }
           if (d.err) onEstado('aviso', 'Firmware: ' + d.err);
           if (Array.isArray(d.dmp) && Array.isArray(d.sw)) onDato(d);
           else if (!d.err) onEstado('aviso', 'Paquete sin dmp/sw ignorado');

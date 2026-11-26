@@ -4,14 +4,7 @@
 #include <Wire.h>
 #include <math.h>
 
-float magX = 0, magY = 0, magZ = 0;
-
-void alinearMag(float &x, float &y, float &z)
-{ /*
-float xm = x , ym = y;
-x = -ym;
-y =  xm;*/
-}
+Vec3 mag = {0, 0, 0};
 
 bool magIniciar()
 {
@@ -42,37 +35,29 @@ bool magLeer()
     for (int i = 0; i < 6; i++)
         b[i] = Wire.read();
 
-    float x = (int16_t)((b[1] << 8) | b[0]);
-    float y = (int16_t)((b[3] << 8) | b[2]);
-    float z = (int16_t)((b[5] << 8) | b[4]);
+    Vec3 v;
+    v.x = (int16_t)((b[1] << 8) | b[0]);
+    v.y = (int16_t)((b[3] << 8) | b[2]);
+    v.z = (int16_t)((b[5] << 8) | b[4]);
 
     if (magCalibrando)
     {
-        magActualizarCalibracion(x, y, z);
+        magActualizarCalibracion(v.x, v.y, v.z);
         return false;
     }
 
-    x -= magOffset[0];
-    y -= magOffset[1];
-    z -= magOffset[2];
+    v.x = (v.x - magOffset[0]) * magScale[0];
+    v.y = (v.y - magOffset[1]) * magScale[1];
+    v.z = (v.z - magOffset[2]) * magScale[2];
 
-    x *= magScale[0];
-    y *= magScale[1];
-    z *= magScale[2];
-
-    alinearMag(x, y, z);
-
-    magX = x;
-    magY = y;
-    magZ = z;
-
+    mag = v;
     return true;
 }
 
 float yawDesdeMag(float roll, float pitch)
 {
     float cr = cosf(roll), sr = sinf(roll), cp = cosf(pitch), sp = sinf(pitch);
-    float xh = magX * cp + sp * (sr * magY + cr * magZ);
-    float yh = cr * magY - sr * magZ;
+    float xh = mag.x * cp + sp * (sr * mag.y + cr * mag.z);
+    float yh = cr * mag.y - sr * mag.z;
     return atan2f(-yh, xh);
 }

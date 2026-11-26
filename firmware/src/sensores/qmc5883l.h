@@ -1,9 +1,11 @@
-#pragma once
-#include <Arduino.h>
+#ifndef QMC5883L_H
+#define QMC5883L_H
 
-extern float magX, magY, magZ;
+#include "../config.h"
+extern Vec3 mag;
 
-void alinearMag(float &x, float &y, float &z);
 bool magIniciar();
 bool magLeer();
 float yawDesdeMag(float roll, float pitch);
+
+#endif

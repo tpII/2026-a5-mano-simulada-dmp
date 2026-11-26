@@ -49,29 +49,107 @@ function cajaRedonda(w, h, d, r) {
 
 export function crearMano(paleta) {
   const raiz = new THREE.Group();
+
   const add = (padre, geo, grid, pos) => {
     const m = new THREE.Mesh(geo, material(paleta, grid));
-    m.position.copy(pos); padre.add(m); return m;
+    m.position.copy(pos);
+    padre.add(m);
+    return m;
   };
-  add(raiz, cajaRedonda(1.7, 1.9, .5, [.3, .3, .2]), [10, 10], new THREE.Vector3());
-  add(raiz, new THREE.CylinderGeometry(.5, .6, 1.3, 14, 5, false), [14, 5], new THREE.Vector3(0, -1.5, 0));
 
-  // x base, y base, ángulo (rad), radio, largo de falanges
+  // Palma: +Y hacia los dedos, -Z hacia la palma.
+  add(
+    raiz,
+    cajaRedonda(1.7, 1.9, .5, [.3, .3, .2]),
+    [10, 10],
+    new THREE.Vector3(0, 0, 0)
+  );
+
+  // Muñeca, debajo de la palma.
+  add(
+    raiz,
+    new THREE.CylinderGeometry(.5, .6, 1.3, 14, 5, false),
+    [14, 5],
+    new THREE.Vector3(0, -1.5, 0)
+  );
+
+  // Dedos ordenados desde el pulgar (-X) hasta el meñique (+X).
+  // x, y, ángulo, radio, longitudes de falanges.
   const dedos = [
-    [-.62, .95, 0.03, .17, [.5, .36, .28]], [-.2, .95, 0, .17, [.58, .4, .3]],
-    [.22, .95, -.03, .16, [.54, .38, .28]], [.62, .9, -.08, .14, [.42, .3, .24]],
-    [-.9, -.35, .95, .2, [.4, .34, .28]],   // pulgar del lado opuesto al meñique (−X)
+    [-.62, .95,  0.03, .17, [.50, .36, .28]], // índice
+    [-.20, .95,  0.00, .17, [.58, .40, .30]], // medio
+    [ .22, .95, -0.03, .16, [.54, .38, .28]], // anular
+    [ .62, .90, -0.08, .14, [.42, .30, .24]], // meñique
   ];
-  for (const [x, y, ang, r, falanges] of dedos) {
-    const base = new THREE.Group(); base.position.set(x, y, 0); base.rotation.z = ang; raiz.add(base);
-    let padre = base;
-    falanges.forEach((largo, i) => {
-      const art = new THREE.Group(); art.rotation.x = i === 0 ? 0.05 : 0.2; padre.add(art);
 
-      // const art = new THREE.Group(); art.rotation.x = i === 0 ? -0.05 : -0.2;   // los dedos se flexionan hacia la palma (−Z), no hacia el dorso padre.add(art);
-      add(art, new THREE.CapsuleGeometry(r * (1 - i * .08), largo, 4, 12), [12, 6], new THREE.Vector3(0, largo / 2 + r * .5, 0));
-      const sig = new THREE.Group(); sig.position.y = largo + r * 1.3; art.add(sig); padre = sig;
+  for (const [x, y, ang, r, falanges] of dedos) {
+    const base = new THREE.Group();
+    base.position.set(x, y, 0);
+    base.rotation.z = ang;
+    raiz.add(base);
+
+    let padre = base;
+
+    falanges.forEach((largo, i) => {
+      const art = new THREE.Group();
+
+      // Flexión hacia la palma (-Z).
+      // Rotación positiva alrededor de X lleva +Y hacia +Z;
+      // por eso usamos ángulos negativos.
+      art.rotation.x = i === 0 ? -0.05 : -0.20;
+      padre.add(art);
+
+      add(
+        art,
+        new THREE.CapsuleGeometry(
+          r * (1 - i * .08),
+          largo,
+          4,
+          12
+        ),
+        [12, 6],
+        new THREE.Vector3(0, largo / 2 + r * .5, 0)
+      );
+
+      const sig = new THREE.Group();
+      sig.position.y = largo + r * 1.3;
+      art.add(sig);
+      padre = sig;
     });
   }
+
+  // Pulgar: nace del lateral -X y se abre hacia ese mismo lado.
+  const pulgar = new THREE.Group();
+  pulgar.position.set(-.85, -.35, 0);
+  pulgar.rotation.z = 0.85;
+  raiz.add(pulgar);
+
+  const falangesPulgar = [.48, .36];
+
+  let padrePulgar = pulgar;
+
+  falangesPulgar.forEach((largo, i) => {
+    const art = new THREE.Group();
+    art.rotation.x = i === 0 ? -0.08 : -0.15;
+    padrePulgar.add(art);
+
+    add(
+      art,
+      new THREE.CapsuleGeometry(
+        .19 * (1 - i * .1),
+        largo,
+        4,
+        12
+      ),
+      [12, 6],
+      new THREE.Vector3(0, largo / 2 + .08, 0)
+    );
+
+    const sig = new THREE.Group();
+    sig.position.y = largo + .25;
+    art.add(sig);
+    padrePulgar = sig;
+  });
+
   return raiz;
 }

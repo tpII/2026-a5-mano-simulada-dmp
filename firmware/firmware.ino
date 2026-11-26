@@ -1,17 +1,13 @@
-/*
- * firmware - Mano simulada DMP (ESP32)
- */
-
 #include <Arduino.h>
 #include <Wire.h>
 #include "src/config.h"
 #include "src/calibracion/calibracion_mag.h"
 #include "src/sensores/qmc5883l.h"
 #include "src/filtros/filtros.h"
-#include "src/dmp/mpu6050_dmp.h"
+#include "src/sensores/mpu6050.h"
 #include "src/comunicacion/wifi_ws.h"
 
-// Variables globales compartidas (declaradas como extern en config.h)
+// Variables globales compartidas (config.h)
 Modo modo = MODO_COMP;
 bool filtroIniciado = false;
 bool transmitiendo = true;
@@ -32,22 +28,20 @@ void setup()
     magCargarCalibracion();
 
   Serial.println("Iniciando DMP. No mover el guante (calibracion)...");
-  dmpListo = dmpIniciar();
+  dmpListo = mpuIniciar();
   Serial.println(dmpListo ? "DMP listo." : "DMP NO se pudo iniciar.");
 
   wifiIniciar();
-  kalmanRoll.init();
-  kalmanPitch.init();
-  kalmanYaw.init();
 }
 
-static void procesarPaquete(const Quaternion &q, int16_t axr, int16_t ayr, int16_t azr,
-                            int16_t gxr, int16_t gyr, int16_t gzr)
+static void procesarPaquete(const Quaternion &dmp, const VectorInt16 &aRaw, const VectorInt16 &gRaw)
 {
-  float ax = axr / sensAcel, ay = ayr / sensAcel, az = azr / sensAcel;
-  const float aRad = (PI / 180.0f) / sensGiro;
-  float gx = gxr * aRad, gy = gyr * aRad, gz = gzr * aRad;
-  magLeer();
+  const float conversionRad = (PI / 180.0f) / factorGiro;
+  Vec3 a = {aRaw.x / factorAcel, aRaw.y / factorAcel, aRaw.z / factorAcel};
+  Vec3 g = {gRaw.x * conversionRad, gRaw.y * conversionRad, gRaw.z * conversionRad};
+
+  if (!filtroIniciado || modo != MODO_COMP || magCalibrando)
+    magLeer();
 
   uint32_t ahora = micros();
   float dt = (ahora - ultimoUs) * 1e-6f;
@@ -55,20 +49,17 @@ static void procesarPaquete(const Quaternion &q, int16_t axr, int16_t ayr, int16
 
   if (!filtroIniciado)
   {
-    filtroIniciar(ax, ay, az);
+    filtroIniciar(a);
     filtroIniciado = true;
     return;
   }
   if (dt <= 0.0f || dt > 0.1f)
     return;
 
-  mahonyActualizar(qComp, errIntComp, ax, ay, az, gx, gy, gz, magX, magY, magZ, false, dt);
-  mahonyActualizar(qMag, errIntMag, ax, ay, az, gx, gy, gz, magX, magY, magZ, true, dt);
-  if (kalmanDisponible())
-    kalmanActualizar(ax, ay, az, gx, gy, gz, dt);
+  filtroActualizar(a, g, mag, dt);
 
   if (++contadorPaquetes % DIVISOR_ENVIO == 0)
-    enviarMuestra(q);
+    enviarMuestra(dmp);
 }
 
 void loop()
@@ -78,7 +69,7 @@ void loop()
   if (pedirCalibracion)
   {
     pedirCalibracion = false;
-    recalibrar();
+    mpuRecalibrar();
   }
 
   if (!dmpListo)
@@ -96,10 +87,8 @@ void loop()
     return;
   paqueteListo = false;
 
-  Quaternion q;
-  int16_t axr, ayr, azr, gxr, gyr, gzr;
-  if (dmpLeerPaquete(q, axr, ayr, azr, gxr, gyr, gzr))
-  {
-    procesarPaquete(q, axr, ayr, azr, gxr, gyr, gzr);
-  }
+  Quaternion dmp;
+  VectorInt16 aRaw, gRaw;
+  if (mpuLeerPaquete(dmp, aRaw, gRaw))
+    procesarPaquete(dmp, aRaw, gRaw);
 }

@@ -1,5 +1,4 @@
-#include "mpu6050_dmp.h"
-#include "../config.h"
+#include "mpu6050.h"
 #include "I2Cdev.h"
 #include "MPU6050_6Axis_MotionApps20.h"
 
@@ -8,18 +7,12 @@ static MPU6050 mpu;
 uint8_t fifoBuffer[64];
 volatile bool paqueteListo = false;
 bool dmpListo = false;
-float sensGiro = 16.4f;
-float sensAcel = 16384.0f;
+float factorGiro = 16.4f;
+float factorAcel = 16384.0f;
 
 static void IRAM_ATTR isrDmp() { paqueteListo = true; }
 
-void calibrarSensor()
-{
-    mpu.CalibrateAccel(6);
-    mpu.CalibrateGyro(6);
-}
-
-bool dmpIniciar()
+bool mpuIniciar()
 {
     mpu.initialize();
     if (!mpu.testConnection())
@@ -41,34 +34,38 @@ bool dmpIniciar()
     mpu.setXGyroOffset(0);
     mpu.setYGyroOffset(0);
     mpu.setZGyroOffset(0);
-    calibrarSensor();
+
+    mpu.CalibrateAccel(6);
+    mpu.CalibrateGyro(6);
 
     mpu.setDMPEnabled(true);
     pinMode(PIN_INT, INPUT);
     attachInterrupt(digitalPinToInterrupt(PIN_INT), isrDmp, RISING);
     mpu.getIntStatus();
 
-    sensGiro = 131.0f / (1 << mpu.getFullScaleGyroRange());
-    sensAcel = 16384.0f / (1 << mpu.getFullScaleAccelRange());
+    factorGiro = 131.0f / (1 << mpu.getFullScaleGyroRange());
+    factorAcel = 16384.0f / (1 << mpu.getFullScaleAccelRange());
     return true;
 }
 
-void recalibrar()
+void mpuRecalibrar()
 {
     Serial.println("Recalibrando: no mover el guante...");
     mpu.setDMPEnabled(false);
-    calibrarSensor();
+
+    mpu.CalibrateAccel(6);
+    mpu.CalibrateGyro(6);
+
     mpu.resetFIFO();
     mpu.setDMPEnabled(true);
     filtroIniciado = false;
 }
 
-bool dmpLeerPaquete(Quaternion &q, int16_t &axr, int16_t &ayr, int16_t &azr,
-                    int16_t &gxr, int16_t &gyr, int16_t &gzr)
+bool mpuLeerPaquete(Quaternion &dmp, VectorInt16 &aRaw, VectorInt16 &gRaw)
 {
     if (!mpu.dmpGetCurrentFIFOPacket(fifoBuffer))
         return false;
-    mpu.dmpGetQuaternion(&q, fifoBuffer);
-    mpu.getMotion6(&axr, &ayr, &azr, &gxr, &gyr, &gzr);
+    mpu.dmpGetQuaternion(&dmp, fifoBuffer);
+    mpu.getMotion6(&aRaw.x, &aRaw.y, &aRaw.z, &gRaw.x, &gRaw.y, &gRaw.z);
     return true;
 }

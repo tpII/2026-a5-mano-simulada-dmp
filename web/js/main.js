@@ -55,7 +55,7 @@ renderer.setAnimationLoop(() => {
 });
 
 // ---------- Datos ----------
-const gr = crearGraficos($('gA'), $('gB'));
+const gr = crearGraficos($('gA'));
 const S = { ref: null, crudo: null, ult: null, rx: [], lastRx: 0, lastN: null, perdidos: 0, total: 0, t0: null, aviso: '', conectado: false };
 const E = { on: false, filas: [], t0: 0, n: 0, media: 0, m2: 0, max: 0 };
 // El modelo de la mano usa los mismos ejes que el sensor (X meñique, Y dedos, Z dorso) y la cámara
@@ -88,28 +88,9 @@ const con = crearConexion(onDato, (tipo, msg) => {
 // ---------- Interfaz ----------
 function reiniciarSerie() { S.t0 = null; S.lastN = null; S.perdidos = 0; S.total = 0; gr.limpiar(); }
 $('btnWs').onclick = () => { reiniciarSerie(); con.ws($('url').value.trim()); };
-$('btnDemo').onclick = () => { reiniciarSerie(); con.demo(); };
 $('btnCorte').onclick = () => con.detener();
-$('btnIni').onclick = () => {
-  Object.assign(E, { on: true, filas: [], t0: performance.now(), n: 0, media: 0, m2: 0, max: 0 });
-  con.enviar({ cmd: 'iniciar' }); $('btnIni').disabled = true; $('btnStop').disabled = false;
-};
-$('btnStop').onclick = () => {
-  E.on = false; con.enviar({ cmd: 'detener' }); $('btnIni').disabled = false; $('btnStop').disabled = true;
-  $('btnCsv').disabled = !E.filas.length;
-};
-$('btnCsv').onclick = () => {
-  const cab = 'n,t_ms,filtro,dmp_w,dmp_x,dmp_y,dmp_z,sw_w,sw_x,sw_y,sw_z,divergencia_deg';
-  const a = Object.assign(document.createElement('a'), {
-    href: URL.createObjectURL(new Blob([cab + '\n' + E.filas.join('\n')], { type: 'text/csv' })),
-    download: 'ensayo_' + new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-') + '.csv'
-  });
-  a.click(); URL.revokeObjectURL(a.href);
-};
-$('filtro').onchange = e => { con.filtro(e.target.value); $('filtroNombre').textContent = e.target.selectedOptions[0].text; };
-$('eje').onchange = e => gr.setEje(e.target.value);
+$('filtro').onchange = e => con.filtro(e.target.value);$('eje').onchange = e => gr.setEje(e.target.value);
 $('btnRef').onclick = () => { if (S.crudo) S.ref = { dmp: S.crudo.dmp, sw: S.crudo.sw }; };
-$('btnRefOff').onclick = () => { S.ref = null; };
 $('btnCalDmp').onclick = () => {
   S.aviso = 'Recalibrando IMU/DMP: dejá el guante quieto unos segundos...';
   con.enviar({ cmd: 'calibrar' });
@@ -118,9 +99,7 @@ $('btnCalMag').onclick = () => {
   S.aviso = 'Calibrando magnetómetro: girá el guante en todos los ejes durante 20 s...';
   con.enviar({ cmd: 'calibrarMag' });
 };
-$('btnLimpiar').onclick = () => gr.limpiar();
 $('btnCam').onclick = vistaInicial;
-$('btnPausa').onclick = e => { const p = e.target.getAttribute('aria-pressed') !== 'true'; e.target.setAttribute('aria-pressed', p); e.target.textContent = p ? 'Reanudar gráficos' : 'Pausar gráficos'; gr.pausar(p); };
 
 setInterval(() => gr.dibujar(), 70);
 setInterval(() => {
@@ -136,11 +115,7 @@ setInterval(() => {
     const { e1, e2, div } = S.ult;
     [['d', e1], ['s', e2]].forEach(([p, e]) => { $(p + 'R').textContent = f1(e.roll); $(p + 'P').textContent = f1(e.pitch); $(p + 'Y').textContent = f1(e.yaw); });
     $('div').textContent = div.toFixed(1) + '°';
-  } else if (!vivo) ['dR', 'dP', 'dY', 'sR', 'sP', 'sY', 'div'].forEach(i => $(i).textContent = '—');
+  }
   const s = E.on ? (ahora - E.t0) / 1000 : 0;
   if (E.on) $('tiempo').textContent = String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(Math.floor(s % 60)).padStart(2, '0');
-  $('media').textContent = E.n ? E.media.toFixed(2) + '°' : '—';
-  $('max').textContent = E.n ? E.max.toFixed(2) + '°' : '—';
-  $('desv').textContent = E.n > 1 ? Math.sqrt(E.m2 / (E.n - 1)).toFixed(2) + '°' : '—';
-  $('refEstado').textContent = S.ref ? 'Manos alineadas a la pose de referencia.' : 'Sin referencia: se muestra la orientación absoluta.';
 }, 200);

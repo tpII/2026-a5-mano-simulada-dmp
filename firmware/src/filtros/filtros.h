@@ -13,4 +13,4 @@ void filtroCambiarModo(Modo nuevo);
 
 void elegirCuaternionSoftware(float s[4]);
 
-#endif>
+#endif

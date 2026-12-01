@@ -11,7 +11,7 @@ export function crearConexion(onDato, onEstado) {
     ws(url) {
       cerrar(); onEstado('conectando');
       try { ws = new WebSocket(url); } catch (e) { onEstado('error', 'URL inválida: ' + url); return; }
-      ws.onopen = () => onEstado('abierto');
+      ws.onopen = () => { onEstado('abierto'); api.enviar({ cmd: 'filtro', valor: filtro }); };
       ws.onclose = () => onEstado('cerrado');
       ws.onerror = () => onEstado('error', 'No se pudo conectar a ' + url);
       ws.onmessage = e => {

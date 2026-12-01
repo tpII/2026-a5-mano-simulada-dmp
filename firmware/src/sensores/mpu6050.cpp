@@ -3,14 +3,20 @@
 #include "MPU6050_6Axis_MotionApps20.h"
 
 static MPU6050 mpu;
-
 uint8_t fifoBuffer[64];
-volatile bool paqueteListo = false;
-bool dmpListo = false;
+
 float factorGiro = 16.4f;
 float factorAcel = 16384.0f;
 
-static void IRAM_ATTR isrDmp() { paqueteListo = true; }
+volatile bool paqueteListo = false;
+bool dmpListo = false;
+
+volatile uint32_t tIsrUs = 0;
+static void IRAM_ATTR isrDmp()
+{
+    tIsrUs = micros();
+    paqueteListo = true;
+}
 
 bool mpuIniciar()
 {
@@ -61,8 +67,9 @@ void mpuRecalibrar()
     filtroIniciado = false;
 }
 
-bool mpuLeerPaquete(Quaternion &dmp, VectorInt16 &aRaw, VectorInt16 &gRaw)
+bool mpuLeerPaquete(Quaternion &dmp, VectorInt16 &aRaw, VectorInt16 &gRaw, uint32_t &tUs)
 {
+    tUs = tIsrUs;
     if (!mpu.dmpGetCurrentFIFOPacket(fifoBuffer))
         return false;
     mpu.dmpGetQuaternion(&dmp, fifoBuffer);

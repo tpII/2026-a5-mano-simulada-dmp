@@ -13,23 +13,23 @@ void filtroIniciar(const Vec3 &a)
     float pitch = atan2f(-a.x, sqrtf(a.y * a.y + a.z * a.z));
     float yaw = yawDesdeMag(roll, pitch);
 
-    complementarioIniciar(compSimple, roll, pitch, yaw);
+    complementarioIniciar(compSimple, roll, pitch, 0.0f);
     complementarioIniciar(compMag, roll, pitch, yaw);
     kalmanIniciar(roll, pitch, yaw);
 }
 
-void filtroActualizar(const Vec3 &a, const Vec3 &g, const Vec3 &m, float dt)
+void filtroActualizar(const Vec3 &a, const Vec3 &w, const Vec3 &m, float dt)
 {
     switch (modo)
     {
     case MODO_COMP:
-        complementarioActualizar(compSimple, a, g, m, false, dt);
+        complementarioActualizar(compSimple, a, w, m, false, dt);
         break;
     case MODO_MAG:
-        complementarioActualizar(compMag, a, g, m, true, dt);
+        complementarioActualizar(compMag, a, w, m, true, dt);
         break;
     case MODO_KALMAN:
-        kalmanActualizar(a, g, dt);
+        kalmanActualizar(a, w, dt);
         break;
     }
 }

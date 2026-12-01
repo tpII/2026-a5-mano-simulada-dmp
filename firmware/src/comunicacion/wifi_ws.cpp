@@ -75,6 +75,17 @@ void wsLoop()
     ws.loop();
 }
 
+static const char *nombreModo()
+{
+    switch (modo)
+    {
+    case MODO_COMP:   return "comp";
+    case MODO_MAG:    return "mag";
+    case MODO_KALMAN: return "kalman";
+    default:          return "comp";
+    }
+}
+
 void enviarMuestra(const Quaternion &qDmp)
 {
     if (ws.connectedClients() == 0)
@@ -83,12 +94,14 @@ void enviarMuestra(const Quaternion &qDmp)
     float s[4];
     elegirCuaternionSoftware(s);
 
-    char buf[160];
-    int n = snprintf(buf, sizeof(buf),
-                     "{\"n\":%lu,\"t\":%lu,\"dmp\":[%.4f,%.4f,%.4f,%.4f],\"sw\":[%.4f,%.4f,%.4f,%.4f]}",
-                     (unsigned long)contadorEnvio++, (unsigned long)millis(),
-                     qDmp.w, qDmp.x, qDmp.y, qDmp.z, s[0], s[1], s[2], s[3]);
+    char buf[192];
+int n = snprintf(buf, sizeof(buf),
+    "{\"n\":%lu,\"t\":%lu,\"f\":\"%s\",\"dmp\":[%.4f,%.4f,%.4f,%.4f],\"sw\":[%.4f,%.4f,%.4f,%.4f]}",
+    (unsigned long)contadorEnvio++, (unsigned long)millis(), nombreModo(),
+    qDmp.w, qDmp.x, qDmp.y, qDmp.z, s[0], s[1], s[2], s[3]);
+    
     if (n <= 0 || n >= (int)sizeof(buf))
         return;
+    
     ws.broadcastTXT(buf, n);
 }

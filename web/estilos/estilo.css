@@ -24,7 +24,7 @@ body {
 .app {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 320px;
-    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) 360px;
     height: 100vh
 }
 
@@ -51,12 +51,12 @@ h2 {
 }
 
 main {
-    display: grid;
-    grid-template-rows: minmax(0, 1.3fr) minmax(0, 1fr);
-    min-height: 0
+    display: contents
 }
 
 .escena {
+    grid-column: 1;
+    grid-row: 2;
     position: relative;
     min-height: 0;
     background: radial-gradient(ellipse at 50% 40%, #0d3a63, #061525 75%)
@@ -106,34 +106,22 @@ main {
 }
 
 .graficos {
-  width: 100%;
-  min-width: 0;
+    grid-column: 1 / 3;
+    grid-row: 3;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1px;
+    min-height: 0;
+    border-top: 1px solid var(--line);
+    background: var(--line)
 }
 
 .graf {
-  background:var(--bg);
-  padding:10px 14px;
-  width: 100%;
-  min-width: 0;
-}
-
-.lienzo {
-  position: relative;
-  width: 100%;
-  height: 330px;
-}
-
-.selector-eje {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: fit-content;
-  margin-bottom: 12px;
-}
-
-.selector-eje select {
-  width: 85px;
-  flex: none;
+    position: relative;
+    min-width: 0;
+    min-height: 0;
+    padding: 10px 14px;
+    background: var(--bg)
 }
 
 .nota {
@@ -143,6 +131,9 @@ main {
 }
 
 aside {
+    grid-column: 2;
+    grid-row: 2;
+    min-height: 0;
     overflow: auto;
     border-left: 1px solid var(--line);
     background: var(--panel)
@@ -260,9 +251,8 @@ dd {
         display: block
     }
 
-    .lienzo {
-        height: 220px;
-        flex: none
+    .graf {
+        height: 220px
     }
 
     aside {

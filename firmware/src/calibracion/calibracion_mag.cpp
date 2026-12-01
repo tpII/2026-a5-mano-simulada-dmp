@@ -69,39 +69,31 @@ void magComenzarCalibracion()
 void magFinalizarCalibracion()
 {
     magCalibrando = false;
-
-    float radio[3];
-
+    float offset[3], radio[3];
     for (int i = 0; i < 3; i++)
     {
-        magOffset[i] = (magMax[i] + magMin[i]) / 2.0f;
+        offset[i] = (magMax[i] + magMin[i]) / 2.0f;
         radio[i] = (magMax[i] - magMin[i]) / 2.0f;
     }
-
-    if (radio[0] < 100 || radio[1] < 100 || radio[2] < 100)
+    if (radio[0] < 300 || radio[1] < 300 || radio[2] < 300)
     {
-        Serial.println("ERROR: calibracion insuficiente.");
-        Serial.println("Hay que girar el sensor en los tres ejes.");
+        Serial.println("ERROR: calibracion insuficiente, se mantiene la anterior.");
         return;
     }
-
     float radioPromedio = (radio[0] + radio[1] + radio[2]) / 3.0f;
-
     for (int i = 0; i < 3; i++)
     {
+        magOffset[i] = offset[i];
         magScale[i] = radioPromedio / radio[i];
     }
 
     Serial.println("\n=== RESULTADOS CALIBRACION ===");
-
-    for (int i = 0; i < 3; i++)
-    {
-        Serial.printf("Eje %d: Offset = %.2f | Scale = %.4f\n",
-                      i, magOffset[i], magScale[i]);
+    for (int i = 0; i < 3; i++){
+        Serial.printf("Eje %d: Offset = %.2f | Scale = %.4f\n", i, magOffset[i], magScale[i]);
     }
+    
     magGuardarCalibracion();
     filtroIniciado = false;
-    Serial.println("Calibracion terminada.");
 }
 
 void magActualizarCalibracion(float x, float y, float z)

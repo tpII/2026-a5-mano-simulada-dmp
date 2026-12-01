@@ -34,18 +34,20 @@ void setup()
   wifiIniciar();
 }
 
-static void procesarPaquete(const Quaternion &dmp, const VectorInt16 &aRaw, const VectorInt16 &gRaw)
+static void procesarPaquete(const Quaternion &dmp, const VectorInt16 &aRaw, const VectorInt16 &gRaw, uint32_t tUs)
 {
-  const float conversionRad = (PI / 180.0f) / factorGiro;
+  // aceleración a g
   Vec3 a = {aRaw.x / factorAcel, aRaw.y / factorAcel, aRaw.z / factorAcel};
-  Vec3 g = {gRaw.x * conversionRad, gRaw.y * conversionRad, gRaw.z * conversionRad};
+  // velocidad angular a rad/s
+  const float conversionRad = (PI / 180.0f) / factorGiro;
+  Vec3 w = {gRaw.x * conversionRad, gRaw.y * conversionRad, gRaw.z * conversionRad};
 
   if (!filtroIniciado || modo != MODO_COMP || magCalibrando)
     magLeer();
 
-  uint32_t ahora = micros();
-  float dt = (ahora - ultimoUs) * 1e-6f;
-  ultimoUs = ahora;
+  // dt entre interrupciones consecutivas
+  float dt = (uint32_t)(tUs - ultimoUs) * 1e-6f;
+  ultimoUs = tUs;
 
   if (!filtroIniciado)
   {
@@ -56,7 +58,7 @@ static void procesarPaquete(const Quaternion &dmp, const VectorInt16 &aRaw, cons
   if (dt <= 0.0f || dt > 0.1f)
     return;
 
-  filtroActualizar(a, g, mag, dt);
+  filtroActualizar(a, w, mag, dt);
 
   if (++contadorPaquetes % DIVISOR_ENVIO == 0)
     enviarMuestra(dmp);
@@ -89,6 +91,7 @@ void loop()
 
   Quaternion dmp;
   VectorInt16 aRaw, gRaw;
-  if (mpuLeerPaquete(dmp, aRaw, gRaw))
-    procesarPaquete(dmp, aRaw, gRaw);
+  uint32_t tUs;
+  if (mpuLeerPaquete(dmp, aRaw, gRaw, tUs))
+    procesarPaquete(dmp, aRaw, gRaw, tUs);
 }

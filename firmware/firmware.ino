@@ -14,7 +14,7 @@ bool transmitiendo = true;
 bool pedirCalibracion = false;
 
 static uint32_t ultimoUs = 0;
-static uint32_t contadorPaquetes = 0;
+static uint32_t ultimoEnviadoN = 0;
 
 void setup()
 {
@@ -34,7 +34,7 @@ void setup()
   wifiIniciar();
 }
 
-static void procesarPaquete(const Quaternion &dmp, const VectorInt16 &aRaw, const VectorInt16 &gRaw, uint32_t tUs)
+static void procesarPaquete(const Quaternion &dmp, const VectorInt16 &aRaw, const VectorInt16 &gRaw, uint32_t tUs, uint32_t nPaq)
 {
   // aceleración a g
   Vec3 a = {aRaw.x / factorAcel, aRaw.y / factorAcel, aRaw.z / factorAcel};
@@ -60,8 +60,8 @@ static void procesarPaquete(const Quaternion &dmp, const VectorInt16 &aRaw, cons
 
   filtroActualizar(a, w, mag, dt);
 
-  if (++contadorPaquetes % DIVISOR_ENVIO == 0)
-    enviarMuestra(dmp);
+  if (nPaq % DIVISOR_ENVIO == 0)
+      enviarMuestra(dmp, nPaq);
 }
 
 void loop()
@@ -91,7 +91,7 @@ void loop()
 
   Quaternion dmp;
   VectorInt16 aRaw, gRaw;
-  uint32_t tUs;
-  if (mpuLeerPaquete(dmp, aRaw, gRaw, tUs))
-    procesarPaquete(dmp, aRaw, gRaw, tUs);
+  uint32_t tUs, nPaq;
+  if (mpuLeerPaquete(dmp, aRaw, gRaw, tUs, nPaq))
+    procesarPaquete(dmp, aRaw, gRaw, tUs, nPaq);
 }

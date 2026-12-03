@@ -12,10 +12,15 @@ volatile bool paqueteListo = false;
 bool dmpListo = false;
 
 volatile uint32_t tIsrUs = 0;
+volatile uint32_t nIsr = 0;
+static portMUX_TYPE mux = portMUX_INITIALIZER_UNLOCKED;
 static void IRAM_ATTR isrDmp()
 {
+    portENTER_CRITICAL_ISR(&mux);
     tIsrUs = micros();
+    nIsr++;
     paqueteListo = true;
+    portEXIT_CRITICAL_ISR(&mux);
 }
 
 bool mpuIniciar()
@@ -67,9 +72,13 @@ void mpuRecalibrar()
     filtroIniciado = false;
 }
 
-bool mpuLeerPaquete(Quaternion &dmp, VectorInt16 &aRaw, VectorInt16 &gRaw, uint32_t &tUs)
+bool mpuLeerPaquete(Quaternion &dmp, VectorInt16 &aRaw, VectorInt16 &gRaw, uint32_t &tUs, uint32_t &nPaq)
 {
+    portENTER_CRITICAL(&mux);
     tUs = tIsrUs;
+    nPaq = nIsr;
+    portEXIT_CRITICAL(&mux);
+
     if (!mpu.dmpGetCurrentFIFOPacket(fifoBuffer))
         return false;
     mpu.dmpGetQuaternion(&dmp, fifoBuffer);

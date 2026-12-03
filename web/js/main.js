@@ -190,12 +190,14 @@ function onDato(d) {
 
     S.lastRx = ahora;
     S.rx.push(ahora);
+
+    const k = d.k || 1;
     S.total++;
 
-    if (S.lastN !== null && d.n > S.lastN + 1) {
-        S.perdidos += d.n - S.lastN - 1;
+    if (S.lastN !== null && d.n > S.lastN) {
+        // muestras esperadas entre lastN y n, menos la que llegó
+        S.perdidos += Math.round((d.n - S.lastN) / k) - 1;
     }
-
     S.lastN = d.n;
 
     S.crudo = {
@@ -253,7 +255,7 @@ function onDato(d) {
 
 const con = crearConexion(
     onDato,
-    (tipo, msg) => {
+    (tipo, msg, estado) => {
         if (tipo === 'abierto') S.conectado = true;
 
         if (tipo === 'cerrado' || tipo === 'error') {
@@ -261,6 +263,8 @@ const con = crearConexion(
         }
 
         S.aviso = msg || (tipo === 'cerrado' ? 'Conexión cerrada.' : '');
+
+        if (estado && estado.startsWith('listo')) S.lastN = null;
     }
 );
 con.filtro($('filtro').value);
@@ -283,7 +287,7 @@ $('btnWs').onclick = () => {
 
 $('btnCorte').onclick = () => con.detener();
 
-$('filtro').onchange = e => con.filtro(e.target.value);
+$('filtro').onchange = e => { S.lastN = null; con.filtro(e.target.value); };
 
 $('btnRef').onclick = () => {
     if (S.crudo) {

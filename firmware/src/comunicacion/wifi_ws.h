@@ -5,4 +5,4 @@
 void wifiIniciar();
 void wsLoop();
 void enviarError(const char *msg);
-void enviarMuestra(const Quaternion &qDmp);
+void enviarMuestra(const Quaternion &qDmp, uint32_t nPaq);

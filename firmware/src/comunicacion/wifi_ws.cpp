@@ -6,7 +6,6 @@
 #include <WebSocketsServer.h>
 
 static WebSocketsServer ws(PUERTO_WS);
-static uint32_t contadorEnvio = 0;
 
 void enviarError(const char *msg)
 {
@@ -86,7 +85,7 @@ static const char *nombreModo()
     }
 }
 
-void enviarMuestra(const Quaternion &qDmp)
+void enviarMuestra(const Quaternion &qDmp, uint32_t nPaq)
 {
     if (ws.connectedClients() == 0)
         return;
@@ -94,14 +93,15 @@ void enviarMuestra(const Quaternion &qDmp)
     float s[4];
     elegirCuaternionSoftware(s);
 
-    char buf[192];
-int n = snprintf(buf, sizeof(buf),
-    "{\"n\":%lu,\"t\":%lu,\"f\":\"%s\",\"dmp\":[%.4f,%.4f,%.4f,%.4f],\"sw\":[%.4f,%.4f,%.4f,%.4f]}",
-    (unsigned long)contadorEnvio++, (unsigned long)millis(), nombreModo(),
-    qDmp.w, qDmp.x, qDmp.y, qDmp.z, s[0], s[1], s[2], s[3]);
-    
+    char buf[224];
+    int n = snprintf(buf, sizeof(buf),
+        "{\"n\":%lu,\"k\":%u,\"t\":%lu,\"f\":\"%s\","
+        "\"dmp\":[%.4f,%.4f,%.4f,%.4f],\"sw\":[%.4f,%.4f,%.4f,%.4f]}",
+        (unsigned long)nPaq, (unsigned)DIVISOR_ENVIO, (unsigned long)millis(), nombreModo(),
+        qDmp.w, qDmp.x, qDmp.y, qDmp.z, s[0], s[1], s[2], s[3]);
+
     if (n <= 0 || n >= (int)sizeof(buf))
         return;
-    
+
     ws.broadcastTXT(buf, n);
 }

@@ -25,7 +25,7 @@ export function crearConexion(onDato, onEstado) {
               listo_mag: 'Magnetómetro calibrado.',
               error_mag: 'Calibración insuficiente: girá el guante en los tres ejes.'
             };
-            onEstado('aviso', textos[d.estado] || '');
+            onEstado('aviso', textos[d.estado] || '', d.estado);
             return;
           }
           if (d.err) onEstado('aviso', 'Firmware: ' + d.err);

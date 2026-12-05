@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="620" viewBox="0 0 1000 620">
+<rect width="1000" height="620" fill="white"/>
+<style>text{font-family:Arial,sans-serif;fill:#172b3b;font-size:20px}.small{font-size:17px}.head{font-size:24px;font-weight:bold}</style>
+<rect x="35" y="80" width="265" height="405" rx="8" fill="#f3f6f8" stroke="#334c60" stroke-width="2"/>
+<rect x="650" y="65" width="310" height="240" rx="8" fill="#f3f6f8" stroke="#334c60" stroke-width="2"/>
+<rect x="650" y="355" width="310" height="220" rx="8" fill="#f3f6f8" stroke="#334c60" stroke-width="2"/>
+<text x="60" y="120" style="font-size:19px;font-weight:bold">ESP32-WROOM-32</text>
+<text x="60" y="151" class="small">Desarrollo / USB / regulador</text>
+<text x="675" y="100" class="head">Módulo MPU6050</text>
+<text x="675" y="129" class="small">I²C: 0x68 · AD0 bajo</text>
+<text x="675" y="390" class="head">Módulo QMC5883L</text>
+<text x="675" y="419" class="small">I²C: 0x0D</text>
+<text x="60" y="211" class="">3V3</text>
+<path d="M300,205 L370,205" fill="none" stroke="#a73535" stroke-width="3"/>
+<path d="M370,165 L370,455" fill="none" stroke="#a73535" stroke-width="3"/>
+<path d="M370,165 L650,165" fill="none" stroke="#a73535" stroke-width="3"/>
+<path d="M370,455 L650,455" fill="none" stroke="#a73535" stroke-width="3"/>
+<circle cx="370" cy="205" r="5" fill="#a73535"/>
+<text x="675" y="171" class="">VCC</text>
+<text x="675" y="461" class="">VCC</text>
+<text x="60" y="266" class="">GND</text>
+<path d="M300,260 L435,260" fill="none" stroke="#333333" stroke-width="3"/>
+<path d="M435,195 L435,485" fill="none" stroke="#333333" stroke-width="3"/>
+<path d="M435,195 L650,195" fill="none" stroke="#333333" stroke-width="3"/>
+<path d="M435,485 L650,485" fill="none" stroke="#333333" stroke-width="3"/>
+<circle cx="435" cy="260" r="5" fill="#333333"/>
+<text x="675" y="201" class="">GND</text>
+<text x="675" y="491" class="">GND</text>
+<text x="60" y="321" class="">GPIO21 · SDA</text>
+<path d="M300,315 L500,315" fill="none" stroke="#237c4b" stroke-width="3"/>
+<path d="M500,225 L500,515" fill="none" stroke="#237c4b" stroke-width="3"/>
+<path d="M500,225 L650,225" fill="none" stroke="#237c4b" stroke-width="3"/>
+<path d="M500,515 L650,515" fill="none" stroke="#237c4b" stroke-width="3"/>
+<circle cx="500" cy="315" r="5" fill="#237c4b"/>
+<text x="675" y="231" class="">SDA</text>
+<text x="675" y="521" class="">SDA</text>
+<text x="60" y="376" class="">GPIO22 · SCL</text>
+<path d="M300,370 L565,370" fill="none" stroke="#2d64a4" stroke-width="3"/>
+<path d="M565,255 L565,545" fill="none" stroke="#2d64a4" stroke-width="3"/>
+<path d="M565,255 L650,255" fill="none" stroke="#2d64a4" stroke-width="3"/>
+<path d="M565,545 L650,545" fill="none" stroke="#2d64a4" stroke-width="3"/>
+<circle cx="565" cy="370" r="5" fill="#2d64a4"/>
+<text x="675" y="261" class="">SCL</text>
+<text x="675" y="551" class="">SCL</text>
+<path d="M300,440 L600,440" fill="none" stroke="#8c4ca6" stroke-width="3"/>
+<path d="M600,440 L600,285" fill="none" stroke="#8c4ca6" stroke-width="3"/>
+<path d="M600,285 L650,285" fill="none" stroke="#8c4ca6" stroke-width="3"/>
+<text x="60" y="446" class="">GPIO23 · interrupción</text>
+<text x="675" y="291" class="">INT</text>
+<text x="35" y="40" class="head">Conexiones de alimentación, bus I²C e interrupción</text>
+<text x="40" y="535" class="small">USB desde PC o fuente compatible → placa ESP32</text>
+<text x="40" y="566" class="small">Sensores alimentados a 3,3 V. Masa común.</text>
+<text x="40" y="600" class="small">Sin conexión: XDA/XCL (MPU6050) y DRDY (QMC5883L).</text>
+</svg>

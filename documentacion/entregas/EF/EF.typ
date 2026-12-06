@@ -2,42 +2,33 @@
 
 #show: informe.with(titulo: "Informe Final")
 
-#let completar(etiqueta) = block(width: 100%, inset: 9pt, stroke: 0.5pt + luma(170))[
-  *#etiqueta* #v(0.5cm)
-]
 #let ficha(archivo, cuerpo) = block(breakable: false)[
   #set par(spacing: 0.9em)
   *#archivo*
   #linebreak()
   #cuerpo
 ]
-#let tabla(..celdas) = {
-  set text(size: 10pt)
-  table(columns: (1.25fr, 2.8fr), inset: 6pt, stroke: 0.4pt + luma(170), ..celdas)
-}
 
 = Descripción general del proyecto
-/*Enfocar la descripción mayormente en términos de objetivos/funcionalidad. Identificar a) qué fue propuesto originalmente, b) qué fue propuesto/modificado a partir de las evaluaciones de la cátedra y c) qué fue determinado por otras decisiones de desarrollo hasta completar el proyecto tal como se entrega. No detallar lo que luego estará en secciones subsiguientes de este informe, sino dejar las indicaciones correspondientes en esta sección para ser luego explicadas en el resto del informe.*/
+El proyecto tiene como objetivo principal comparar dos métodos diferentes para calcular la orientación tridimensional, analizar cómo se comporta cada uno y estudiar los errores que pueden aparecer durante su funcionamiento, especialmente la deriva (drift), los efectos producidos por las vibraciones y las imprecisiones de los sensores.
 
-El proyecto tiene como objetivo comparar dos estrategias de estimación de orientación tridimensional: la orientación calculada por el procesador digital de movimiento (DMP) de un sensor inercial y una segunda estimación obtenida mediante filtros ejecutados en un ESP32. Para esto se desarrolló un sistema de adquisición, procesamiento y visualización que permite observar simultáneamente ambas orientaciones sobre dos modelos de una mano y comparar su evolución mediante gráficos.
+Para lograrlo se desarrolló un sistema compuesto por un microcontrolador ESP32, un sensor MPU6050 y un magnetómetro QMC5883L. Estos componentes se encuentran montados sobre una placa perforada y sujetos mediante una cinta elástica ajustable. 
 
-La propuesta surgió del estudio de la deriva del giroscopio y de las posibilidades de reducirla mediante la combinación de sensores. En el Plan de Proyecto se propuso utilizar un MPU9250, que reúne acelerómetro, giroscopio y magnetómetro, montado sobre un guante y conectado por I²C a un ESP32. Se plantearon dos métodos de filtrado por software, complementario y Kalman, una conexión inalámbrica con la computadora y una frecuencia objetivo de 50 Hz.
+Para la visualización se desarrolló una interfaz web que se ejecuta localmente en una computadora y se conecta al ESP32. Esta interfaz permite lograr una comparación visual de la orientación calculada, y tres gráficos que comparan los ángulos de roll, pitch y yaw obtenidos.
 
-Durante las primeras pruebas se utilizó un MPU6050 y un magnetómetro QMC5883L. Posteriormente, ante las dificultades para poner en funcionamiento las dos unidades del MPU9250 disponibles, se decidió mantener esos sensores como componentes definitivos. El cambio conservó la posibilidad de comparar la estimación de seis ejes del DMP con filtros que incorporan una referencia magnética para el rumbo. Esta modificación ya estaba incorporada en el informe de noviembre.
+El sistema calcula la orientación de la mano mediante dos rutas independientes que se ejecutan en paralelo:
 
-En relación con las especificaciones de la cátedra, la versión documentada configura el ESP32 como Access Point y permite utilizar el sistema sin un router ni una conexión a Internet. La aplicación web se ejecuta en la computadora y establece una conexión WebSocket con la placa. Los esquemas de procesos y conexiones, junto con el alcance de los requerimientos, se presentan en la sección 2.
+- Ruta A (DMP): Utiliza el procesador digital de movimiento (Digital Motion Processor) integrado en el sensor inercial MPU6050, el cual fusiona internamente las mediciones del acelerómetro y el giroscopio para entregar la orientación como cuaternión. 
 
-Como decisiones de desarrollo, se incorporaron tres modos seleccionables: complementario sin magnetómetro, complementario con magnetómetro y Kalman. El filtro complementario pasó de una integración por ángulos independientes a una implementación en cuaterniones con realimentación proporcional e integral. Además, se agregó el almacenamiento de la calibración magnética en la memoria no volátil del ESP32. El funcionamiento de los filtros y la organización de los archivos se explican en la sección 3.
+- Ruta B (Procesamiento por software): Procesa las mediciones crudas obtenidas por los sensores mediante algoritmos en el microcontrolador. Permite alternar en tiempo real entre un filtro complementario (con o sin corrección magnética) y un filtro de Kalman con un magnetómetro externo para estabilizar el eje de yaw.
 
-La mano virtual representa la orientación del conjunto de sensores. El sistema no mide la posición de la mano en el espacio ni la flexión individual de los dedos. La comparación entre estimaciones permite estudiar diferencias de comportamiento, pero no proporciona por sí sola una medida de exactitud: el DMP también presenta limitaciones y no constituye una referencia externa de orientación conocida.
+Si bien en el Plan de Proyecto inicial se propuso utilizar un sensor MPU9250 de 9 ejes, las dificultades para conseguirlo y el mal funcionamiento de las unidades disponibles llevaron a adoptar como solución definitiva la combinación de un sensor MPU6050 (acelerómetro y giroscopio de 3 ejes con DMP) junto a un magnetómetro QMC5883L. Ambos módulos se conectan mediante el bus I²C a un microcontrolador ESP32.
+
+El ESP32 opera como punto de acceso Wi-Fi (Access Point) y servidor WebSocket, transmitiendo las orientaciones estimadas a una computadora a una frecuencia objetivo de 50 Hz. Finalmente, una interfaz web local desarrollada con Three.js y Chart.js muestra simultáneamente dos modelos tridimensionales de la mano, uno por cada ruta de estimación, junto con gráficos comparativos de los ángulos de roll, pitch y yaw, permitiendo evaluar sus diferencias bajo distintas condiciones de movimiento.
+
 
 = Presentación esquemática del proyecto
-
 == Procesos y funciones
-/* Gráfico de procesos y funciones del proyecto
-identificando cuáles fueron implementadas y cuáles son de otras fuentes
-Pueden requerirse gráficos de casos de uso relacionándolo con el gráfico de procesos y funciones del proyecto.*/
-
 El sistema se organiza en tres etapas: adquisición de las mediciones, estimación de la orientación y visualización. La @fig-esquema-general resume el funcionamiento del proyecto.
 
 #figure(
@@ -48,7 +39,7 @@ El sistema se organiza en tres etapas: adquisición de las mediciones, estimaci�
   kind: image,
 ) <fig-esquema-general>
 
-=== Adquisición
+=== Adquisición <sec:adquisición>
 Las mediciones provienen de dos sensores conectados al mismo bus I²C.
 
 El MPU6050 integra un acelerómetro y un giroscopio de tres ejes, y un procesador digital de movimiento (DMP). El acelerómetro mide la aceleración, de la que puede obtenerse la dirección de la gravedad. El giroscopio mide la velocidad angular. El DMP es un procesador interno que combina ambas mediciones y entrega la orientación como cuaternión mediante una FIFO, a 100 Hz. Como solo dispone de acelerómetro y giroscopio, su estimación de yaw no tiene referencia absoluta y puede derivar.
@@ -62,7 +53,7 @@ La comunicación es bidireccional. El ESP32 es el maestro del bus I²C y en este
 
 Para saber cuándo hay datos nuevos, el MPU6050 activa su pin INT cada vez que el DMP deja un paquete en la FIFO. El flanco ascendente dispara una rutina de interrupción que solo levanta un flag, y el bucle principal realiza la lectura. En cada paquete se obtiene el cuaternión del DMP y las lecturas crudas de acelerómetro y giroscopio. Los datos del magnetómetro se leen solo si la lectura del MPU6050 fue correcta y el filtro activo los necesita. El QMC5883L se configura en modo continuo a 100 Hz y rango de ±8 G, de modo que cada lectura entrega una medición reciente. Se accede a él con la biblioteca `Wire` de Arduino, mediante código propio del equipo.
 
-=== Estimación de la orientación
+=== Estimación de la orientación <sec:estimacion>
 Antes de estimar la orientación, las mediciones se acondicionan. Los valores enteros del acelerómetro y giroscopio se convierten a g y a rad/s dividiéndolos por la sensibilidad correspondiente al rango configurado, que se consulta al sensor tras inicializar el DMP. Los offsets se corrigen en los registros del propio MPU6050 con `CalibrateAccel` y `CalibrateGyro` (6 ciclos de refinamiento), que se ejecutan al iniciar y a pedido desde la interfaz.
 
 Las lecturas del magnetómetro se mantienen en cuentas del conversor, sin pasar a unidades físicas, ya que los filtros solo usan la dirección del campo. La calibración, iniciada desde la interfaz e implementada por el grupo, se calcula en el ESP32 y se guarda en su memoria no volátil (NVS).
@@ -93,7 +84,7 @@ $ theta <- theta + K_0 (z - theta), quad b <- b + K_1 (z - theta) $
 
 De este modo, si el giroscopio tiene un sesgo, la predicción se desvía de la medición siempre en el mismo sentido, el término $K_1 (z - theta)$ se acumula y la estimación de $b$ converge al sesgo real.
 
-=== Comunicación con la interfaz
+=== Comunicación con la interfaz <sec:wifi>
 El ESP32 crea su propia red Wi-Fi (_Access Point_, red `ManoDMP`), por lo que el sistema no depende de un router y la interfaz se conecta directamente al ESP32. Sobre esa red, el ESP32 actúa como servidor WebSocket en el puerto 81. Se eligió WebSocket porque mantiene una única conexión abierta y bidireccional.
 
 Cada muestra es un objeto JSON con un contador (`n`), la marca de tiempo del ESP32 en milisegundos (`t`) y las dos orientaciones como cuaterniones $[w, x, y, z]$: la del DMP (`dmp`) y la del filtro activo (`sw`). Si no hay ningún cliente conectado, el mensaje no se arma.
@@ -102,19 +93,20 @@ El DMP entrega unos 100 paquetes por segundo y se transmite uno de cada dos, par
 
 La comunicación es bidireccional. El ESP32 envía las muestras y la interfaz envía comandos en JSON para elegir el filtro (`comp`, `mag` o `kalman`) y para pedir la calibración del sensor o del magnetómetro.
 
-=== Visualización
+=== Visualización <sec:visualización>
 La interfaz es una página web local que se conecta por WebSocket al ESP32. Para cada muestra recibida se muestran dos manos construidas por código con Three.js a partir de los cuaterniones recibidos y se actualizan tres gráficos, uno por roll, pitch y yaw, que superponen ambas estimaciones sobre una ventana de las últimas 400 muestras y escala fija de ±180°. Los ángulos de Euler se calculan a partir del cuaternión en los ejes del guante.
 
-Además, como el yaw absoluto del DMP y el del filtro no tienen por qué coincidir, la intrfaz cuenta con un botón _Fijar referencia_ que guarda la orientación actual de cada estimación. Desde ese momento se muestra la rotación relativa a ella, sin la parte de yaw de la referencia, de modo que ambas manos partan alineadas.
+Además, como el yaw absoluto del DMP y el del filtro no tienen por qué coincidir, la interfaz cuenta con un botón _Fijar referencia_ que guarda la orientación actual de cada estimación. Desde ese momento se muestra la rotación relativa a ella, sin la parte de yaw de la referencia, de modo que ambas manos partan alineadas.
 
-== Conexiones del hardware
-/* 2.- Esquemático de conexiones del hardware utilizado para construir el sistema. Todos los módulos/”breakouts” utilizados deben identificarse de manera explícita en el gráfico.*/
+== Esquema de conexiones de hardware <sec:hardware>
 
-Los módulos utilizados son una placa de desarrollo ESP32-WROOM-32, un módulo con MPU6050 y un módulo con QMC5883L. Ambos sensores comparten el bus I²C y se alimentan desde la salida de 3,3 V de la placa. El esquema de la @fig-conexiones se corresponde con los pines definidos en el firmware.
+El hardware está compuesto por una placa de desarrollo ESP32, un módulo MPU6050 y un magnetómetro QMC5883L. Los tres módulos se montan sobre una placa perforada, que permite realizar las conexiones y mantener el conjunto integrado.
+
+Ambos sensores se conectan al ESP32 mediante el bus I²C y comparten las líneas de datos (SDA), reloj (SCL), alimentación de 3,3 V y masa (GND). Además, el pin INT del MPU6050 se conecta a GPIO23 para indicar la disponibilidad de nuevos paquetes del DMP. La @fig-conexiones muestra el esquema del montaje y la @tab-pines detalla la asignación de pines.
 
 #figure(
   image("esquema-conexiones.svg", width: 100%),
-  caption: [Esquemático de conexiones entre los tres módulos. Las uniones indican derivaciones del mismo conductor. El USB alimenta y programa la placa de desarrollo.],
+  caption: [Esquemático de conexiones entre los tres módulos.],
 ) <fig-conexiones>
 
 #figure(
@@ -134,76 +126,13 @@ Los módulos utilizados son una placa de desarrollo ESP32-WROOM-32, un módulo c
   },
   caption: [Asignación de pines del prototipo.],
   kind: table,
-)
+) <tab-pines>
 
-El MPU6050 responde en la dirección `0x68`, con AD0 en nivel bajo mediante la configuración del módulo utilizado. El QMC5883L responde en `0x0D`. Los pines auxiliares XDA y XCL del MPU6050 y DRDY del magnetómetro no se utilizan. El firmware consulta el magnetómetro desde el ciclo de adquisición; no emplea una segunda interrupción para este sensor.
+El MPU6050 utiliza la dirección I²C `0x68`, determinada por el nivel bajo del pin AD0, que en el módulo utilizado se mantiene mediante su configuración interna. Los pines auxiliares XDA y XCL del MPU6050 y DRDY del magnetómetro no se utilizan. La lectura del magnetómetro se realiza desde el ciclo de adquisición, sin necesidad de una interrupción adicional.
 
-Para reconstruir el montaje deben conservarse la posición relativa y la orientación de ambos sensores. El código utiliza los componentes X, Y y Z del magnetómetro sin una matriz adicional de alineación, por lo que cambiar físicamente la orientación de un módulo respecto del otro exige revisar esa correspondencia. La placa perforada y las tiras de pines funcionan como soporte y conexión de los módulos; no reemplazan sus circuitos de alimentación.
-
-== Cumplimiento de los requerimientos
-/* Identificar qué funcionalidades y requerimientos de los enumerados en informes anteriores pueden demostrarse cumplidos, cuáles de manera parcial y cuáles se agregaron si ese fuera el caso. */
-
-La @tab-requerimientos relaciona los objetivos de las entregas anteriores con la implementación disponible. Se diferencia la presencia de una función en el código de su validación experimental completa.
-
-#figure(
-  {
-    set text(size: 9.5pt)
-    table(
-      columns: (1.65fr, 0.85fr, 2.7fr),
-      inset: 5pt,
-      stroke: 0.4pt,
-      table.header([*Requerimiento*], [*Estado*], [*Alcance de la entrega*]),
-      [Adquirir aceleración, giro y campo magnético],
-      [Cumplido con modificación],
-      [MPU6050 y QMC5883L por I²C en reemplazo del MPU9250.],
-
-      [Obtener orientación del DMP], [Implementado], [MotionApps de seis ejes; no incorpora el magnetómetro.],
-      [Estimar orientación por software],
-      [Implementado],
-      [Complementario en cuaterniones y Kalman por ángulos, ejecutados en el ESP32.],
-
-      [Seleccionar al menos dos métodos], [Implementado], [Tres modos: complementario sin/con magnetómetro y Kalman.],
-      [Transmitir por red],
-      [Implementado],
-      [Access Point y WebSocket bidireccional; no requiere infraestructura externa.],
-
-      [Visualizar ambas orientaciones],
-      [Implementado],
-      [Dos modelos 3D y tres gráficos superpuestos de roll, pitch y yaw.],
-
-      [Adquisición y transmisión a 50 Hz],
-      [Parcial],
-      [Procesamiento asociado al DMP y envío nominal a 50 Hz. Falta registrar una medición sostenida del sistema final.],
-
-      [Comparar deriva y vibración],
-      [Parcial],
-      [Herramientas de comparación disponibles; no se dispone de una serie final de ensayos que permita jerarquizar los filtros.],
-
-      [Montaje sobre un guante],
-      [Por documentar],
-      [Se conservan imágenes del montaje preliminar. Se reserva espacio para fotografías del dispositivo terminado.],
-
-      [Calibración desde la interfaz],
-      [Agregado; parcial],
-      [Comandos implementados. El firmware no informa por WebSocket la finalización de las calibraciones.],
-
-      [Persistencia de calibración magnética],
-      [Agregado],
-      [Offsets y escalas almacenados en NVS y recuperados al iniciar.],
-
-      [Diagnóstico de recepción],
-      [Agregado],
-      [Frecuencia, muestras y estimación de omisiones mediante contador y divisor de envío.],
-    )
-  },
-  caption: [Estado de las funciones y requerimientos del proyecto.],
-  kind: table,
-) <tab-requerimientos>
-
-Los controles de conexión y desconexión actúan sobre el cliente web; no detienen la adquisición del ESP32. La variable de transmisión presente en el firmware no se utiliza para pausar el envío. Tampoco se ofrece un control operativo para grabar o exportar ensayos, aunque se conserva parte de esa lógica en JavaScript.
+La alimentación de la placa se realiza mediante USB, que también permite programar el ESP32. Los módulos se conectan a la placa perforada mediante pines hembra, por lo que pueden reemplazarse sin modificar el resto del montaje.
 
 = Documentación del software del proyecto
-/*Se debe indicar para cada carpeta y archivo su contenido y explicación de lo implementado y/o configurado en el mismo, no incluir código fuente en este informe a menos que se considere estrictamente necesario.*/
 El software de este proyecto tiene dos grandes secciones: el firmware, que corre en el ESP32, y la interfaz web, que corre local en cualquier computadora.
 
 == Organización y funciones del firmware
@@ -265,7 +194,7 @@ A continuación, se detallan las funciones de cada archivo y su objetivo.
 #ficha([`src/filtros/filtros.cpp`], [
   `filtroIniciar()` obtiene la inclinación inicial con el acelerómetro y el rumbo magnético, e inicializa las tres alternativas.
   
-  `filtroActualizar()` actualiza únicamente el modo activo, llamando a la funcion propia de cada filtro.
+  `filtroActualizar()` actualiza únicamente el modo activo, llamando a la función propia de cada filtro.
   
   `filtroCambiarModo()` registra una nueva selección y solicita reinicializar. 
   
@@ -273,7 +202,7 @@ A continuación, se detallan las funciones de cada archivo y su objetivo.
 ])
 
 #ficha([`src/filtros/complementario.cpp`], [
-  Se declara el tipo `Complementario`, con su cuaternión y acumuladores.
+  Se declara el tipo `Complementario` en el encabezado, con su cuaternión y acumuladores.
 
   `complementarioIniciar()` construye el cuaternión inicial y pone en cero el error acumulado.
   
@@ -285,7 +214,7 @@ A continuación, se detallan las funciones de cada archivo y su objetivo.
 
   Las funciones internas son `kalman1dIniciar()`, que configura estado, covarianza y ruido de un eje, `kalman1dPredecir()` que propaga ángulo y covarianza para la última medición y `kalman1dCorregir()` que calcula ganancia, innovación, estado y covarianza corregidos.
   
-  Las funciones que utiliza `filtros.cpp` para poder controlar el filtro son `kalmanIniciar()` que inicializa los tres ejes con los valores que recibe como parámetro, `kalmanActualizar()` que transforma velocidades y llama a las funciones de predición y corrección para cada eje y `kalmanCuaternion()` que convierte los ángulos estimados y devuelve el cuaternión actual.
+  Las funciones que utiliza `filtros.cpp` para poder controlar el filtro son `kalmanIniciar()` que inicializa los tres ejes con los valores que recibe como parámetro, `kalmanActualizar()` que transforma velocidades y llama a las funciones de predicción y corrección para cada eje y `kalmanCuaternion()` que convierte los ángulos estimados y devuelve el cuaternión actual.
 ])
 
 #ficha([`src/matematica/matematica.cpp`], [
@@ -319,160 +248,263 @@ La carpeta `web/` contiene una aplicación estática. Las bibliotecas se incluye
 )
 
 #ficha([`index.html` y `estilos/estilo.css`], [
-  El HTML define la escena, los tres gráficos y los controles de conexión, selección y calibración. Declara el mapa de importación de Three.js y carga Chart.js. La hoja de estilos organiza el panel, los estados y las adaptaciones a pantallas angostas. No contienen funciones propias de adquisición o filtrado.
+  El HTML define la escena, los tres gráficos y los controles de conexión, selección y calibración. Declara el mapa de importación de Three.js y carga Chart.js. La hoja de estilos organiza el panel. No contienen funciones propias de adquisición o filtrado.
 ])
 
 #ficha([`js/main.js`], [
-  Integra escena, conexión, gráficos y controles. `crearRef()` obtiene la referencia de yaw; `$()` busca elementos del documento y `f1()` da formato a ángulos. `etiqueta()` crea rótulos de ejes. `ejesCuerpo()` construye las guías de cada mano. `vistaInicial()` restablece cámara. `sensorAThree()` reordena el cuaternión. `onDato()` procesa recepción, referencia, modelos, ángulos y divergencia. `reiniciarSerie()` limpia contadores y gráficos. Los manejadores de botones envían comandos o ajustan la vista. Un observador adapta el lienzo, el bucle de animación interpola las orientaciones y dos temporizadores actualizan gráficos e indicadores. Se conserva un estado de grabación sin controles que lo activen.
+  Integra conexión, gráficos y controles. `crearRef()` obtiene la referencia de yaw; `$()` busca elementos del documento y `f1()` da formato a ángulos. `etiqueta()` crea rótulos de ejes. `ejesCuerpo()` construye las guías de cada mano. `sensorAThree()` reordena el cuaternión. `onDato()` procesa recepción, referencia, modelos, ángulos y divergencia. `reiniciarSerie()` limpia contadores y gráficos.
+  
+  Declara además todos los manejadores de botones. El bucle de animación interpola las orientaciones y dos temporizadores actualizan los gráficos e indicadores.
 ])
 
 #ficha([`js/conexion.js`], [
-  `crearConexion()` construye la interfaz de comunicación. Su función interna `cerrar()` libera la conexión o simulación anterior. Los métodos `ws()`, `detener()`, `enviar()` y `filtro()` abren/cerran WebSocket, envían JSON y conservan la selección. `demo()` genera orientaciones sintéticas para pruebas y no está expuesto como control de la página. Los eventos de WebSocket notifican estado, interpretan JSON y entregan las muestras a `onDato()`.
+  `crearConexion()` construye la interfaz de comunicación. Su función interna `cerrar()` libera la conexión o simulación anterior. Los métodos `ws()`, `detener()`, `enviar()` y `filtro()` abren/cerran WebSocket, envían JSON y conservan la selección. Los eventos de WebSocket notifican estado, interpretan JSON y entregan las muestras a `onDato()`.
 ])
 
 #ficha([`js/cuat.js`], [
-  `mul()` multiplica cuaterniones; `conj()` obtiene el conjugado; `norm()` normaliza; `angulo()` calcula la separación angular; `euler()` obtiene los ángulos según los ejes de visualización; `desdeEuler()` construye un cuaternión desde grados y es utilizado por la simulación; `getYaw()` extrae la rotación de rumbo empleada como referencia.
+  `mul()` multiplica cuaterniones, `conj()` obtiene el conjugado, `norm()` normaliza, `angulo()` calcula la separación angular, `euler()` obtiene los ángulos según los ejes de visualización, `desdeEuler()` construye un cuaternión desde grados y es utilizado por la simulación, `getYaw()` extrae la rotación de rumbo empleada como referencia.
 ])
 
 #ficha([`js/graficos.js`], [
-  `crearGraficos()` configura los tres gráficos de Chart.js; la función interna `serie()` define la apariencia de cada curva. La interfaz devuelta contiene `push()` para agregar ángulos y tiempo, `dibujar()` para refrescar, `limpiar()` para vaciar y `pausar()` para controlar el refresco. Se conservan hasta 400 muestras, aproximadamente ocho segundos a 50 Hz. Se interrumpe el trazo ante saltos mayores a 180°.
+  `crearGraficos()` configura los tres gráficos de Chart.js. La función interna `serie()` define la apariencia de cada curva. La interfaz devuelta contiene `push()` para agregar ángulos y tiempo y `dibujar()` para actualizar. Se conservan hasta 400 muestras, aproximadamente ocho segundos a 50 Hz. Se interrumpe el trazo ante saltos mayores a 180°.
 ])
 
 #ficha([`js/mano.js`], [
-  Define paletas y programas de sombreado. `material()` construye el material visual; `cajaRedonda()` genera la geometría de la palma; `crearMano()` organiza palma, dedos, pulgar y articulaciones en un grupo. Su función local `add()` agrega cada malla. Los programas GLSL `main()` calculan la apariencia del material en los vértices y fragmentos. La flexión de los dedos queda fijada por el modelo y no proviene de sensores.
+  Define paletas y programas de sombreado. `material()` construye el material visual, `cajaRedonda()` genera la geometría de la palma y `crearMano()` organiza palma, dedos, pulgar y articulaciones en un grupo. Su función local `add()` agrega cada malla. Los programas GLSL `main()` calculan la apariencia del material en los vértices y fragmentos. La flexión de los dedos queda fijada por el modelo y no proviene de sensores.
 ])
 
 #ficha([`vendor/`], [
   `three.module.js` y `three.core.js` contienen Three.js revisión 186 para la simulación de las manos. `chart.umd.min.js` contiene Chart.js 4.6.1, que se utiliza para los gráficos comparativos que muestran el ángulo de cada estimación para cada eje. Son dependencias de terceros y sus funciones internas no fueron implementadas por el grupo.
 ])
-
 == Reconstrucción y puesta en funcionamiento
-/*En general, para todos los proyectos debe haber una descripción de cómo replicarlo, debe quedar claro cómo (re)construir el proyecto completo, además de la instalación del software.*/
-
-/*Para los proyectos desarrollados con hardware Arduino-NodeMCU-ESP8266-ESP32:
-- Identificar la instalación de manejadores de placa/s instaladas en el IDE de Arduino.
-- Identificar la versión de manejador de placa utilizada en el IDE de Arduino y la configuración de nombre de placa con la cual se genera y carga el binario en la placa desde el IDE de Arduino. 
-- Identificar todas las bibliotecas/librerías que tuvieron que ser instaladas, que deben ser entregadas junto con el código fuente, dado que en un paso posterior otro grupo deberá reconstruir el proyecto para su continuación/mejora/etc. Además, aclarar si se pudieron utilizar de manera directa como parte del proyecto o tuvieron que ser instaladas en el IDE de Arduino. 
-
-Detallar al menos un caso de uso o un diagrama de secuencia utilizando como punto de partida una función del proyecto de las que se describieron en la Sección 2, de manera tal que se pueda asociar la funcionalidad del proyecto con el software y hardware involucrados. En caso de duda, consultar y acordar con el docente a cargo del proyecto.*/
 === Entorno y bibliotecas
 
-El firmware se desarrolla para Arduino sobre ESP32. En el IDE debe instalarse el paquete *esp32 de Espressif Systems* desde el Gestor de placas y seleccionarse *ESP32 Dev Module*, cuyo identificador es `esp32:esp32:esp32`. Ese identificador aparece en la configuración local del monitor serie utilizada durante el desarrollo.
-
-#completar([Versión del paquete ESP32 utilizada por el grupo:])
-
-Se verificó la compilación del firmware con el paquete de Espressif 3.3.12 y la placa ESP32 Dev Module, utilizando las bibliotecas indicadas a continuación. El resultado ocupó 959.171 bytes de programa y 50.624 bytes de variables globales. Esta comprobación valida la construcción en el entorno disponible al redactar el informe; no reemplaza el registro de la versión utilizada en los ensayos ni una prueba sobre el dispositivo físico. El monitor serie se configura a 115200 baudios. No se requiere modificar la frecuencia de CPU para alcanzar los 50 Hz de transmisión: se trata de magnitudes diferentes.
+El firmware se compila desde Arduino IDE con el paquete de placas de Espressif. La @tab-entorno indica la configuración con la que se generó y cargó el binario.
 
 #figure(
   {
     set text(size: 10pt)
     table(
-      columns: (1.5fr, 0.7fr, 2.7fr),
+      columns: (1.3fr, 2.7fr),
       inset: 5pt,
       stroke: 0.4pt,
-      table.header([*Dependencia*], [*Versión*], [*Instalación y uso*]),
-      [MPU6050, Electronic Cats],
-      [1.4.5],
-      [Biblioteca externa instalada en Arduino. Incluye I2Cdev, MotionApps20 y helper_3dmath.],
-
-      [WebSockets, Markus Sattler], [2.7.2], [Biblioteca externa instalada en Arduino. Aporta WebSocketsServer.],
-      [Arduino, Wire, WiFi y Preferences],
-      [Según paquete ESP32],
-      [Incluidas con el manejador de placa; no se instalan por separado.],
-
-      [Three.js y OrbitControls], [r186], [Archivos locales de `web/vendor/`, utilizados directamente.],
-      [Chart.js], [4.6.1], [Archivo local de `web/vendor/`, utilizado directamente.],
+      table.header([*Parámetro*], [*Valor*]),
+      [Arduino IDE], [2.3.10],
+      [Manejador de placas], [`esp32`, de Espressif Systems (instalado desde el Gestor de placas)],
+      [Versión del manejador], [3.3.12],
+      [Placa seleccionada], [ESP32 Dev Module (`esp32:esp32:esp32`)],
+      [Monitor serie], [115200 baudios],
     )
   },
-  caption: [Dependencias identificadas en los archivos disponibles.],
+  caption: [Configuración del IDE para compilar y cargar el firmware.],
   kind: table,
-)
+) <tab-entorno>
 
-Se adjunta `dependencias-arduino.zip`, con las copias locales completas de MPU6050 1.4.5 y WebSockets 2.7.2. Para reconstruir el entorno pueden extraerse las dos carpetas dentro de `libraries/` del directorio de proyectos de Arduino, o instalarse esas versiones desde el Gestor de bibliotecas. No deben mantenerse copias duplicadas de distintas versiones. La distribución de MPU6050 utilizada ya incluye `I2Cdev.h`; no requiere agregar otra copia independiente de I2Cdevlib.
 
-El QMC5883L se configura mediante Wire con código propio y no necesita una biblioteca externa específica. Las bibliotecas Adafruit empleadas en pruebas iniciales no son necesarias para compilar el firmware final.
 
-=== Armado, carga y apertura de la interfaz
+Si el paquete no aparece en el Gestor de placas, hay que agregar la dirección `https://espressif.github.io/arduino-esp32/package_esp32_index.json` en las URLs adicionales de las preferencias del IDE.
 
-+ Obtener el repositorio completo, incluidos `firmware/`, `web/` y las dependencias entregadas. Para reproducir una entrega específica conviene conservar también el identificador de revisión del código.
-+ Con la alimentación desconectada, conectar los módulos según la figura de conexiones. Mantener ambos sensores sujetos al mismo soporte y conservar su orientación relativa.
-+ Instalar Arduino IDE, el paquete ESP32 y las bibliotecas detalladas. Abrir `firmware/firmware.ino`, conservando su carpeta `src/` con todos los módulos.
-+ Seleccionar *ESP32 Dev Module* y el puerto de la placa. Compilar y cargar el programa por USB. Si la placa no aparece, comprobar el cable de datos y el controlador correspondiente a su conversor USB-serie.
-+ Abrir el monitor a 115200 baudios y reiniciar. Mantener el dispositivo inmóvil durante la calibración inicial. Comprobar los avisos de sensores, DMP y dirección del Access Point.
-+ En una terminal ubicada en `web/`, ejecutar `python3 -m http.server 8000 --bind 127.0.0.1`. Mantener esa terminal abierta y entrar desde un navegador con WebGL a `http://127.0.0.1:8000`.
-+ Conectar la computadora a `ManoDMP` con la clave `mano1234`. Que la red no proporcione Internet no impide usar el prototipo. La página se sirve desde la propia computadora; el ESP32 proporciona el WebSocket y no aloja el sitio.
-+ En la página, verificar `ws://192.168.4.1:81`, pulsar *Conectar* y seleccionar el filtro. Si la IP impresa por serie difiere, utilizarla en la URL. Servir la página por HTTP local evita la combinación de una página HTTPS con un WebSocket sin cifrar.
-+ Para los modos magnéticos, calibrar el magnetómetro si no existe una calibración válida o cambió el montaje. Girar durante 20 segundos y comprobar el resultado en el monitor serie. Luego ubicar la mano en una posición de partida y pulsar *Fijar referencia*.
-+ Mover el conjunto y observar ambas manos y las curvas. Al cambiar de filtro o recalibrar, volver a fijar la referencia antes de comenzar una nueva comparación.
-
-Para volver a generar el informe se requiere Typst y acceso inicial a los paquetes declarados en `documentacion/typst/configuracion.typ`. Desde la raíz del repositorio, el comando es `typst compile --root . documentacion/entregas/EF/EF.typ documentacion/entregas/EF/EF.pdf`. Deben conservarse los archivos de imagen y el esquema incluidos en la entrega.
-
-=== Caso de uso: comparar la orientación con y sin referencia magnética
-
-El caso de uso parte de la función de selección y comparación descripta en la sección 2. Intervienen el usuario, la aplicación web, el ESP32 y los dos sensores. Como condición inicial, el firmware debe estar cargado, el DMP iniciado y la computadora conectada al Access Point. Para la segunda parte se requiere una calibración magnética válida.
+La @tab-bibliotecas lista todo lo que el firmware y la interfaz necesitan, y si se pudo usar directamente o hubo que instalarlo.
 
 #figure(
   {
     set text(size: 10pt)
     table(
-      columns: (0.35fr, 1.4fr, 3.2fr),
-      inset: 6pt,
+      columns: (1.45fr, 0.65fr, 1.6fr, 1.9fr),
+      inset: 5pt,
       stroke: 0.4pt,
-      table.header([*Paso*], [*Participante*], [*Acción y respuesta*]),
-      [1], [Usuario → web], [Conecta y elige complementario sin magnetómetro.],
-      [2], [Web → ESP32], [Envía el comando de selección. `manejarComando()` llama a `filtroCambiarModo()`.],
-      [3],
-      [Sensores → ESP32],
-      [La interrupción señala un paquete. `mpuLeerPaquete()` recupera la orientación DMP y las mediciones.],
+      table.header([*Biblioteca*], [*Versión*], [*Cómo se obtiene*], [*Dónde se usa*]),
+      [MPU6050 (Electronic Cats)],
+      [1.4.5],
+      [*Instalar* en el IDE (Gestor de bibliotecas). Trae I2Cdev, MotionApps20 y helper_3dmath.],
+      [`mpu6050.cpp`: DMP, FIFO y calibración],
 
-      [4],
-      [ESP32],
-      [`procesarPaquete()` inicializa o actualiza el complementario sin campo magnético y prepara una de cada dos muestras.],
+      [WebSockets (Markus Sattler)],
+      [2.7.2],
+      [*Instalar* en el IDE (Gestor de bibliotecas).],
+      [`wifi_ws.cpp`: servidor WebSocket],
 
-      [5],
-      [ESP32 → web],
-      [`enviarMuestra()` transmite cuaterniones. `onDato()` aplica la referencia y actualiza modelos y curvas.],
+      table.cell(fill: luma(235))[Wire, WiFi, Preferences],
+      table.cell(fill: luma(235))[Del manejador],
+      table.cell(fill: luma(235))[Uso directo: vienen con el paquete ESP32.],
+      table.cell(fill: luma(235))[I²C, Access Point y memoria no volátil (NVS)],
 
-      [6],
-      [Usuario],
-      [Fija referencia y realiza una secuencia de reposo y giro. Observa la evolución relativa de yaw y de la inclinación.],
+      table.cell(fill: luma(235))[QMC5883L],
+      table.cell(fill: luma(235))[—],
+      table.cell(fill: luma(235))[Código propio sobre Wire; sin biblioteca externa.],
+      table.cell(fill: luma(235))[`qmc5883l.cpp`],
 
-      [7],
-      [Usuario → web],
-      [Selecciona complementario con magnetómetro y vuelve a fijar referencia tras la reinicialización.],
+      table.cell(fill: luma(235))[Three.js],
+      table.cell(fill: luma(235))[r186],
+      table.cell(fill: luma(235))[Uso directo: archivos en `web/vendor/`.],
+      table.cell(fill: luma(235))[Modelos 3D de la interfaz],
 
-      [8],
-      [ESP32 y web],
-      [La nueva estimación incorpora el campo del QMC5883L. Se repite el movimiento y se compara el comportamiento visible.],
+      table.cell(fill: luma(235))[Chart.js],
+      table.cell(fill: luma(235))[4.6.1],
+      table.cell(fill: luma(235))[Uso directo: archivo en `web/vendor/`.],
+      table.cell(fill: luma(235))[Gráficos de la interfaz],
     )
   },
-  caption: [Secuencia de interacción para comparar los dos modos complementarios.],
+  caption: [Bibliotecas del proyecto. Las filas grises no requieren instalación.],
   kind: table,
-)
+) <tab-bibliotecas>
 
-El resultado esperado es observar dos estimaciones simultáneas y el efecto de incorporar la referencia magnética. Para que la comparación tenga valor experimental deben mantenerse la duración, la secuencia de movimientos y el entorno. Una perturbación magnética o una referencia inicial distinta modifica el resultado. La captura visual complementa el ensayo, pero no reemplaza el registro de datos y condiciones cuando se busca obtener conclusiones cuantitativas.
+Las dos bibliotecas que hay que instalar se entregan junto con el código, en el archivo `firmware/dependencias-arduino.zip`. Se pueden extraer en la carpeta `libraries/` de Arduino o instalar desde el Gestor de bibliotecas con esas mismas versiones. Conviene no tener instaladas otras copias de MPU6050 o I2Cdev, para evitar conflictos de `I2Cdev.h`.
 
-== Validación disponible y limitaciones
+=== Carga de firmware
 
-En las pruebas iniciales de adquisición se registraron 1500 muestras durante 29,926 s, con una frecuencia media de 50,090 Hz y sin errores I²C. El ensayo se realizó antes de incorporar el magnetómetro y corresponde a una etapa previa de lectura, por lo que no valida la frecuencia ni la estabilidad del sistema final con DMP, filtros y Wi-Fi.
+Para cargar el programa en el ESP32, se debe abrir el archivo `firmware/firmware.ino` desde Arduino IDE.
 
-En ese registro en reposo las medias del giroscopio fueron −0,022842, 0,000215 y −0,006985 rad/s para X, Y y Z. Su presencia motivó el tratamiento de los sesgos y la calibración. No se trasladan esas mediciones a una afirmación de exactitud de la versión final, que utiliza otra organización de adquisición y calibración automática.
+En el IDE se selecciona la placa ESP32 Dev Module y el puerto correspondiente al dispositivo conectado por USB. Luego se compila el proyecto y se carga el programa en la placa.
 
-La revisión de los fuentes confirma la implementación de las rutas de estimación, los comandos y la visualización. Queda pendiente registrar ensayos finales de reposo prolongado, rotaciones conocidas y movimientos combinados para comparar deriva, dispersión y respuesta. Sin esos registros no es posible concluir que Kalman o el complementario sea superior en el prototipo entregado.
+Una vez finalizada la carga, se puede abrir el monitor serie a 115200 baudios para observar los mensajes de inicialización y comprobar que el sistema reconozca los sensores.
 
-Además de las restricciones ya descriptas para Kalman, calibración y sincronización, se identificaron las siguientes limitaciones de integración:
+=== Inicialización y calibración
 
-- El temporizador de indicadores en `main.js` intenta escribir los valores de ángulos en elementos que no existen en `index.html`. Cuando hay datos, esto interrumpe ese bloque antes de actualizar el valor numérico de divergencia. El procesamiento de muestras, los modelos y los gráficos se ejecutan por otra ruta, pero el indicador requiere completar esa integración.
-- La aplicación contempla mensajes de inicio y finalización de calibración que el firmware no envía. El resultado debe comprobarse por serie; el aviso de la página puede permanecer visible al terminar.
-- La recalibración del DMP bloquea temporalmente el bucle y puede afectar la conexión. No hay reconexión automática del cliente web.
-- No se invalida automáticamente la referencia visual al reiniciar un filtro. Es necesario volver a fijarla después de cambiar el modo o calibrar.
-- El registro CSV no tiene controles operativos en la página. Las variables internas de grabación no equivalen a una función de exportación disponible para el usuario.
+Al iniciar el sistema, se debe mantener el dispositivo quieto durante la calibración inicial del MPU6050, procurando que su eje Z quede alineado con la dirección de la gravedad, esto permite establecer las condiciones iniciales para la estimación de orientación.
 
-Estas observaciones delimitan lo que puede demostrarse con la versión documentada. El sistema reúne la adquisición, el procesamiento y las herramientas visuales necesarias para realizar la comparación, mientras que la caracterización cuantitativa final y los puntos de integración señalados permanecen como tareas de cierre.
+Cuando se utilizan los filtros que incorporan el magnetómetro, también es necesario calibrar el QMC5883L. Para ello, se utiliza la opción de *Calibrar Magnetómetro* en la interfaz y se gira lentamente el dispositivo en todas las distintas direcciones durante aproximadamente 20 segundos. Durante este procedimiento se recomienda alejarlo de imanes, objetos metálicos y otras fuentes de interferencia magnética.
+
+=== Ejecución de la interfaz web
+
+La interfaz se ejecuta desde la computadora y recibe los datos enviados por el ESP32 mediante WebSocket. Para iniciarla, primero se debe abrir una terminal dentro de la carpeta `web/` del proyecto y ejecutar:
+
+`python3 -m http.server 8000 --bind 127.0.0.1`
+
+Luego, desde un navegador, se ingresa a la dirección:
+
+`http://127.0.0.1:8000`
+
+Con la placa encendida, la computadora debe conectarse a la red Wi-Fi creada por el ESP32:
+
+`Red: ManoDMP
+Contraseña: mano1234`
+
+Una vez conectada, se utiliza la dirección WebSocket `ws://192.168.4.1:81` para establecer la comunicación con el dispositivo. La interfaz permite iniciar y finalizar la conexión mediante sus controles.
+
+La página web y sus bibliotecas se encuentran almacenadas localmente, por lo que no se necesita conexión a Internet para utilizar el sistema.
+
+=== Verificación del funcionamiento
+
+Una vez establecida la conexión, se puede comprobar el funcionamiento observando los siguientes elementos:
+
+La interfaz indica que se estableció la conexión con el ESP32.
+
+Los modelos 3D responden a los movimientos realizados con el dispositivo.
+
+Se reciben muestras de los sensores, con una frecuencia de transmisión prevista de aproximadamente 50 Hz.
+
+
+Los gráficos de roll, pitch y yaw se actualizan a medida que se reciben nuevas muestras.
+
+Si los modelos no responden o los gráficos no se actualizan, se recomienda comprobar que la placa esté encendida, que la computadora esté conectada a la red ManoDMP y que la dirección WebSocket configurada sea la correcta. También se puede revisar el monitor serie para detectar posibles errores durante la inicialización.
+
+== Access Point y conexión
+El ESP32 funciona como Access Point: crea su propia red Wi-Fi y la computadora se conecta a ella, sin router ni Internet. La @fig-red muestra cómo se conectan los equipos y la @tab-ap, los parámetros configurados en el firmware.
+
+
+#figure(
+  {
+    set text(size: 9.5pt)
+    let caja(titulo, detalle) = box(
+      width: 100%,
+      inset: 6pt,
+      stroke: 0.6pt,
+      fill: white,
+      align(center)[*#titulo* \ #text(size: 8.5pt)[#detalle]],
+    )
+    let enlace(etiqueta) = align(center + horizon)[
+      #text(size: 8.5pt)[#etiqueta] \
+      #sym.arrow.l.r
+    ]
+    let gris(contenido) = table.cell(fill: luma(235), inset: (x: 7pt, y: 6pt), contenido)
+    table(
+      columns: (1.55fr, 1.1fr, 1.55fr),
+      align: horizon,
+      stroke: (x, y) => if x == 1 { none } else {
+        (left: 0.6pt, right: 0.6pt, top: if y == 0 { 0.6pt } else { none }, bottom: if y == 3 { 0.6pt } else { none })
+      },
+      gris[*Computadora*], [], gris[*ESP32*],
+      gris(caja([Navegador], [Página web (`http://127.0.0.1:8000`) \ cliente WebSocket])),
+      enlace([WebSocket (puerto 81) \ ← muestras \  comandos →]),
+      gris(caja([Servidor WebSocket], [Puerto 81])),
+
+      gris(caja([Adaptador Wi-Fi], [Cliente de la red `ManoDMP`])),
+      enlace([Wi-Fi 2,4 GHz]),
+      gris(caja([Access Point `ManoDMP`], [IP `192.168.4.1`])),
+
+      gris(caja([Puerto USB], [Alimentación y programación])),
+      enlace([Cable USB]),
+      gris(caja([Puerto USB], [Alimenta la placa])),
+    )
+  },
+  caption: [Conexión entre la computadora y el ESP32. El WebSocket viaja sobre la red Wi-Fi del Access Point; la página se sirve desde la propia computadora.],
+  kind: image,
+) <fig-red>
+
+
+#figure(
+  {
+    set text(size: 10pt)
+    table(
+      columns: (1.3fr, 2.7fr),
+      inset: 5pt,
+      stroke: 0.4pt,
+      table.header([*Parámetro*], [*Valor*]),
+      [Modo Wi-Fi], [Solo Access Point (`WIFI_AP`)],
+      [Nombre de la red (SSID)], [`ManoDMP`],
+      [Clave], [`mano1234`],
+      [IP del ESP32], [`192.168.4.1` (la imprime por el monitor serie al iniciar)],
+      [Servidor WebSocket], [Puerto 81],
+      [Ahorro de energía del Wi-Fi], [Desactivado, para reducir la latencia],
+    )
+  },
+  caption: [Parámetros del Access Point.],
+  kind: table,
+) <tab-ap>
+
+La red se crea al encender el ESP32, dentro de `wifiIniciar()`, y el servidor WebSocket queda escuchando en el puerto 81 (@cod-ap).
+
+#figure(
+  caption: [Inicio del Access Point y del servidor WebSocket.],
+  kind: "codigo",
+  [
+    ```cpp
+    void wifiIniciar() {
+      WiFi.mode(WIFI_AP);               // solo Access Point
+      WiFi.softAP(AP_SSID, AP_PASS);    // crea la red "ManoDMP"
+      WiFi.setSleep(false);             // menor latencia
+
+      ws.begin();                       // servidor WebSocket en el puerto 81
+      ws.onEvent(eventoWs);
+    }
+    ```
+  ],
+) <cod-ap>
+
+A diferencia del informe de noviembre, el firmware ya no se conecta a una red local ni se anuncia por mDNS: la única forma de acceso es la red `ManoDMP`. Mientras la computadora está conectada a ella no tiene Internet, lo que no afecta al sistema porque la página y sus bibliotecas son locales.
+
+== Caso de uso
+A continuación se detalla el caso de uso en que el usuario selecciona el filtro Kalman.
+#figure(
+  image("../../imagenes/kalman_caso_uso.png", width: 100%),
+  caption: [
+    Caso de uso para la selección del filtro Kalman.
+  ],
+  kind: image,
+) <fig-caso-de-uso>
+
+El caso comienza cuando el usuario elige "Kalman" en el selector de filtro de la interfaz. El evento onchange invoca `con.filtro("kalman")` (conexion.js), que guarda el filtro activo y envía al ESP32, por WebSocket, el comando `{"cmd":"filtro","valor":"kalman"}`.
+
+En el firmware, `manejarComando()` (wifi_ws.cpp) interpreta el mensaje y llama a `filtroCambiarModo(MODO_KALMAN)`. Esta función actualiza la variable global modo y pone `filtroIniciad = false`, de modo que el próximo paquete reinicie los filtros desde la lectura actual del sensor.
+
+Luego se ejecuta el ciclo principal. Cuando el MPU6050 termina de procesar una muestra, activa su pin INT y la interrupción `isrDmp()` marca `paqueteListo = true` y actualiza las variables de tiempo y número de muestra. En `loop()`, `mpuLeerPaquete()` lee por I²C el cuaternión del DMP junto con las lecturas crudas del acelerómetro y el giroscopio, y `magLeer(`) obtiene el campo magnético del QMC5883L. Con `filtroIniciad = false`, `filtroIniciar()` calcula roll y pitch a partir del acelerómetro y el yaw a partir del magnetómetro, y con ellos inicializa `kalmanIniciar()`.
+
+En los paquetes siguientes, `filtroActualizar()` llama a `kalmanActualizar()`. Esta función predice roll, pitch y yaw integrando las velocidades angulares del giroscopio, y corrige roll y pitch con el acelerómetro (solo si su módulo es cercano a 1 g) y el yaw con el magnetómetro. Finalmente, `enviarMuestra()` convierte los ángulos del filtro en un cuaternión mediante `kalmanCuaternion()` y envía un JSON con ambos cuaterniones (DMP y software).
+
+En la interfaz, `onDato()` (main.js) recibe el paquete, aplica la referencia, orienta las dos manos 3D, calcula los ángulos de Euler, y agrega los datos a los gráficos.
 
 = Documentación relacionada
-
-
 /* Incluir fotos de las partes físicas construidas del sistema. Incluir capturas de pantalla de la interfaz web que se haya construido. En todos los casos, indicar a qué parte/s corresponden de las que se describen en las secciones anteriores.
 
 Crear un video de no más de 3 minutos con al menos la funcionalidad explicada en la sección anterior. Este video no reemplaza nada de lo anterior ni le agrega información a lo anterior, sino que lo complementa. Incluir en esta sección el enlace al video en algún sistema de almacenamiento de videos (youtube, vimeo, etc.) o archivos (dropbox, Mega, etc.) desde donde se pueda ver y/o descargar, asegurándose que no sea necesario ningún tipo de información o tarea extra como clave, registro (login) en el sistema, etc. Se recomienda que el formato sea .mp4 en el caso de usar almacenamiento de archivos como Dropbox o Mega.
@@ -481,45 +513,171 @@ Agregar en esta sección el enlace a la bitácora, donde han documentado los ava
 
 Agregar en esta sección el enlace al sistema de almacenamiento/repositorio de código utilizado.
 */
-
 == Registro físico del sistema
 
-Las fotografías de la @fig-montaje corresponden al armado preliminar sobre placa perforada: muestran la disposición de los módulos y las tiras de pines que permiten retirarlos. Documentan el soporte de los componentes de la sección 2, pero no se presentan como evidencia del guante terminado.
+El prototipo final es una placa perforada con los tres módulos enchufados sobre pines hembra, cosida a una cinta elástica que se ajusta al dorso de la mano. Se alimenta por USB desde la computadora. La @fig-montaje-final muestra el conjunto y la @tab-partes explica qué es cada parte.
 
 #figure(
   grid(
     columns: (1fr, 1fr),
     gutter: 10pt,
-    image("../../imagenes/montaje.jpg", width: 100%, height: 6cm, fit: "contain"),
-    image("../../imagenes/montaje_mano.jpg", width: 100%, height: 6cm, fit: "contain"),
+    align: horizon,
+    image("montaje_final_mano.jpeg", width: 100%, height: 6.6cm, fit: "contain"),
+    image("montaje_final_usb.jpg", width: 100%, height: 6.6cm, fit: "contain"),
   ),
-  caption: [Disposición preliminar de los módulos y referencia de su tamaño sobre la mano.],
-) <fig-montaje>
-
-#completar([Fotografía del montaje final sobre el guante:])
-#completar([Fotografía de detalle de módulos, conexiones y alimentación:])
-
-== Interfaz de visualización
-
-La @fig-interfaz muestra una captura conservada durante el desarrollo de la interfaz. Corresponde al subsistema de visualización de las dos estimaciones. Los controles y el alcance de la versión de código actual se detallan en la sección 3; la captura histórica no reemplaza el registro de su funcionamiento final.
+  caption: [Montaje final. A la izquierda, colocado en la mano, con el eje Y del MPU6050 hacia los dedos. A la derecha, el conjunto conectado por USB; los números se explican en la @tab-partes.],
+) <fig-montaje-final>
 
 #figure(
-  image("../../imagenes/interfaz_v2.jpg", width: 100%),
-  caption: [Captura de la interfaz durante el desarrollo.],
-) <fig-interfaz>
+  {
+    set text(size: 10pt)
+    table(
+      columns: (0.4fr, 1.3fr, 2.8fr, 0.9fr),
+      inset: 5pt,
+      stroke: 0.4pt,
+      table.header([*N.º*], [*Parte*], [*Función en el sistema*], [*Sección*]),
+      [1],
+      [ESP32],
+      [Adquiere los datos, ejecuta los filtros, crea el Access Point y envía las muestras por WebSocket.],
+      [@sec:estimacion],
+      [2], [MPU6050], [Acelerómetro, giroscopio y DMP: entrega la orientación de la ruta A.], [@sec:adquisición],
+      [3], [QMC5883L], [Magnetómetro: referencia de rumbo (yaw) para los modos con magnetómetro y Kalman.], [@sec:adquisición],
+      [4],
+      [Placa perforada],
+      [Soporte de los módulos y conexiones soldadas. Los pines hembra permiten sacar y poner cada módulo.],
+      [@sec:hardware],
+      [5], [Cinta elástica], [Sujeta el conjunto al dorso de la mano. La placa está cosida a ella.], [—],
+      [6], [Cable USB], [Alimenta la placa y permite programarla.], [-],
+    )
+  },
+  caption: [Partes del montaje y sección donde se describe su funcionamiento.],
+  kind: table,
+) <tab-partes>
 
-#completar([Captura de la interfaz final recibiendo datos del prototipo:])
+=== Armado completo:
+- Soldar tiras de pines hembra en la placa perforada, para el ESP32 y los dos módulos.
+- Soldar las conexiones del esquema de la sección 2.2: 3V3, GND, SDA (GPIO21) y SCL (GPIO22) compartidos por los dos sensores, e INT del MPU6050 a GPIO23. XDA y XCL del MPU6050 y DRDY del QMC5883L quedan sin conectar.
+- Enchufar el ESP32, el MPU6050 y el QMC5883L en sus pines.
+- Coser la placa a la cinta elástica.
+- Colocar la cinta en la mano con el eje Y del MPU6050 hacia los dedos y conectar el cable USB.
+
+La @fig-capas muestra cómo se apilan las partes. Los módulos no están soldados a la placa, sino enchufados, por lo que cualquiera puede reemplazarse sin desarmar el resto.
+
+#figure(
+  {
+    set text(size: 9.5pt)
+    let capa(relleno: white, cuerpo) = block(
+      width: 100%,
+      inset: 6pt,
+      stroke: 0.6pt,
+      fill: relleno,
+      align(center, cuerpo),
+    )
+    align(center, block(width: 9.5cm, {
+      align(center)[#text(size: 8.5pt)[Cable USB hacia la computadora (alimentación y programación) \ #sym.arrow.b]]
+      v(2pt)
+      stack(
+        spacing: 3pt,
+        grid(
+          columns: (1.5fr, 1fr, 1fr),
+          column-gutter: 3pt,
+          capa[*ESP32*], capa[*MPU6050*], capa[*QMC5883L*],
+        ),
+        capa(relleno: luma(230))[Pines hembra],
+        capa(relleno: luma(205))[Placa perforada con las conexiones soldadas],
+        capa(relleno: luma(160))[Cinta elástica],
+        capa(relleno: luma(240))[Dorso de la mano],
+      )
+    }))
+  },
+  caption: [Montaje completo.],
+  kind: image,
+) <fig-capas>
+
+El conjunto se coloca con el eje Y del MPU6050 apuntando hacia los dedos. El modelo 3D de la interfaz supone esa orientación; con otra, los movimientos se ven girados.
+
+El sistema se alimenta por el cable USB de la computadora. También se probó con una batería LiPo de 3,7 V, pero para la presentación se descartó para no sumar una fuente de error ajena a lo que se quiere mostrar.
+
+
+
+== Interfaz de visualización
+La @fig-interfazz muestra la interfaz web y la @tab-interfazz explica cada una de sus partes. Es la aplicación descripta en la sección 3.4: se abre desde la computadora y se conecta al ESP32 por WebSocket.
+
+#figure(
+  image("interfaz_final.jpg", width: 100%),
+  caption: [Interfaz web de visualización. Los números se explican en la @tab-interfazz.],
+) <fig-interfazz>
+
+#figure(
+  {
+    set text(size: 10pt)
+    table(
+      columns: (0.4fr, 1.3fr, 2.8fr, 0.9fr),
+      inset: 5pt,
+      stroke: 0.4pt,
+      table.header([*N.º*], [*Parte*], [*Función*], [*Sección*]),
+      [1],
+      [Visor 3D],
+      [Dos manos con sus ejes: la verde muestra la orientación del DMP y la rosa, la del filtro por software.],
+      [@sec:visualización],
+      [2], [Conexión], [Dirección del ESP32 (`ws://192.168.4.1:81`) y botones para conectar y desconectar.], [@sec:wifi],
+      [3],
+      [Datos],
+      [Divergencia entre las dos estimaciones, frecuencia real, muestras recibidas y paquetes perdidos.],
+      [@sec:visualización],
+      [4], [Filtro], [Selector del filtro del software: complementario con o sin magnetómetro, o Kalman.], [@sec:wifi],
+      [5], [Calibración], [Fijar referencia, calibrar el DMP y calibrar el magnetómetro.], [@sec:wifi],
+      [6], [Gráficos], [Roll, pitch y yaw en el tiempo, para el DMP y para el software.], [@sec:visualización],
+    )
+  },
+  caption: [Partes de la interfaz y sección donde se describen.],
+  kind: table,
+) <tab-interfazz>
+
 
 == Video, bitácora y código fuente
 
-El video final debe mostrar el caso de uso de comparación entre modos, incluir el prototipo físico y la interfaz, y tener una duración máxima de tres minutos. El enlace debe permitir visualizarlo o descargarlo sin registro ni contraseña.
+El video muestra el caso de uso de la sección 3.5.3 con el prototipo físico y la interfaz.
 
-#completar([Enlace al video de demostración final:])
+- Repositorio del proyecto: #link("https://github.com/tpII/2026-a5-mano-simulada-dmp")[github.com/tpII/2026-a5-mano-simulada-dmp]
+- Bitácora: #link("https://github.com/tpII/2026-a5-mano-simulada-dmp/wiki/BITACORA")[github.com/tpII/2026-a5-mano-simulada-dmp/wiki/BITACORA]
 
-El código fuente y la documentación se entregan mediante el #link("https://github.com/tpII/2026-a5-mano-simulada-dmp")[repositorio del proyecto]. La bitácora se encuentra en la #link("https://github.com/tpII/2026-a5-mano-simulada-dmp/wiki/BITACORA")[wiki del repositorio]. Estos enlaces permiten acceder al material complementario; las explicaciones necesarias para reconstruir y utilizar el sistema están incluidas en este informe.
+= Evaluación de objetivos y alcance
+
+Al finalizar el proyecto, se compararon los requerimientos definidos en el Plan de Proyecto con las funcionalidades implementadas en el prototipo final. A partir de esta evaluación, se identificaron los objetivos cumplidos, aquellos que debieron modificarse y las funcionalidades adicionales incorporadas durante el desarrollo.
+
+== Objetivos cumplidos
+- Adquisición de mediciones de los sensores: Se implementó la lectura del acelerómetro, giroscopio y magnetómetro mediante el ESP32 y el protocolo I²C. La adquisición se realiza a una frecuencia de 100 Hz, utilizando interrupciones del sensor para detectar nuevos datos.
+
+- Estimación de orientación mediante el DMP: Se incorporó el procesamiento interno del MPU6050, que proporciona una estimación de la orientación mediante cuaterniones.
+
+- Estimación independiente por software: Se implementaron filtros que calculan una segunda estimación de la orientación a partir de las mediciones de los sensores, sin utilizar los resultados del DMP.
+
+- Transmisión inalámbrica de datos: Se estableció una comunicación Wi-Fi entre el ESP32 y la computadora mediante un servidor WebSocket. Se transmite una muestra de cada dos paquetes adquiridos, con una frecuencia objetivo de 50 Hz.
+
+- Visualización y comparación de las estimaciones: Se desarrolló una interfaz web que muestra simultáneamente ambas orientaciones mediante modelos 3D de manos y gráficos de los ángulos roll, pitch y yaw.
+
+- Selección de métodos de estimación: Se incorporaron tres alternativas de filtrado seleccionables desde la interfaz: filtro complementario sin magnetómetro, filtro complementario con magnetómetro y filtro de Kalman.
+
+- Comunicación mediante I²C: Se utilizó este protocolo para conectar el ESP32 con los sensores y adquirir sus mediciones.
+
+== Objetivos modificados
+
+Uso del sensor MPU9250: El plan original contemplaba utilizar un único módulo MPU9250, que integra acelerómetro, giroscopio y magnetómetro. Para este proyecto se reemplazó por un MPU6050, que incorpora acelerómetro, giroscopio y DMP, junto con un magnetómetro externo QMC5883L. De esta manera, se mantuvieron las capacidades de medición necesarias, aunque con una configuración de hardware diferente a la prevista.
+
+== Funcionalidades agregadas
+
+Durante el desarrollo se incorporaron características que no estaban contempladas en los requerimientos iniciales y que permitieron mejorar el funcionamiento y la utilización del sistema.
+
+- Calibración del magnetómetro: Se desarrolló una rutina de calibración que obtiene los valores mínimos y máximos de cada eje del QMC5883L, calcula las correcciones correspondientes y almacena los parámetros en la memoria no volátil del ESP32.
+
+- Recalibración del DMP: Se incorporó la posibilidad de solicitar desde la interfaz una nueva calibración de los offsets del acelerómetro y el giroscopio del MPU6050, sin necesidad de reiniciar el dispositivo.
+
+- Alineación de referencia inicial: Se agregó el botón *Fijar referencia*, que permite tomar la orientación actual como punto de partida y comparar las variaciones de ambas estimaciones desde una misma referencia.
+
+- Montaje: Se integraron los componentes electrónicos en una placa perforada sujeta mediante una cinta elástica al dorso de la mano, facilitando el uso y la demostración del prototipo.
 
 #pagebreak()
-
 #counter(heading).update(0)
 #set heading(numbering: "A.1.")
 = Materiales y Presupuesto
@@ -536,7 +694,6 @@ En la @tab-materiales se presenta la lista de materiales y presupuesto del proye
     [1], [#link("https://www.mercadolibre.com.ar/esp32-nodemcu-wroom32-38-pines-usbc-wifi-bluetooth-arduino/up/MLAU5001930260?pdp_filters=item_id:MLA3878662278")[ESP32 NodeMCU WROOM-32]], [Sí], [\$20.700],
     [1], [#link("https://www.zur3d.com.ar/producto/mpu-6050-acelerometro-giroscopio-3-ejes/")[MPU6050]], [Sí], [\$6.000],
     [1], [#link("https://www.mercadolibre.com.ar/sensor-magnetico-3-ejes-hmc5883l-brujula-i2c-candy-ho-arduino-gy273/p/MLA46859560")[Magnetómetro QMC5883L]], [Sí], [\$7.266],
-    [1], [Guante para montaje del sistema], [Pendiente], [A definir],
     [1], [Juego de cables Dupont x10], [Sí], [—],
     [1], [Cable MicroUSB para alimentación y programación], [Sí], [—],
     [1], [OPCIONAL: Batería para alimentación portátil], [Sí], [—],

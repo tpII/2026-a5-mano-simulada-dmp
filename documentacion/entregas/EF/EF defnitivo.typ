@@ -18,6 +18,22 @@
 }
 
 = Descripción general del proyecto
+El  proyecto tiene como objetivo principal comparar dos métodos diferentes para calcular la orientación tridimensional, analizar cómo se comporta cada uno y estudiar los errores que pueden aparecer durante su funcionamiento, especialmente la deriva (drift), los efectos producidos por las vibraciones y las imprecisiones de los sensores.
+
+Para lograrlo se desarrolló un sistema compuesto por un microcontrolador ESP32, un sensor MPU6050 y un magnetómetro QMC5883L. Estos componentes se encuentran montados sobre una placa perforada y sujetos mediante una cinta elástica ajustable. 
+
+Para la visualización se desarrolló una interfaz web que se ejecuta localmente en una computadora y se conecta al ESP32. Esta interfaz permite lograr una comparación visual de la orientación calculada, y tres gráficos que comparan los ángulos de roll, pitch y yaw obtenidos.
+
+El sistema calcula la orientación de la mano mediante dos rutas independientes que se ejecutan en paralelo:
+
+- Ruta A (DMP): Utiliza el procesador digital de movimiento (Digital Motion Processor) integrado en el sensor inercial MPU6050, el cual fusiona internamente las mediciones del acelerómetro y el giroscopio para entregar la orientación como cuaternión. 
+
+- Ruta B (Procesamiento por software): Procesa las mediciones crudas obtenidas por los sensores mediante algoritmos en el microcontrolador. Permite alternar en tiempo real entre un filtro complementario (con o sin corrección magnética) y un filtro de Kalman con un magnetómetro externo para estabilizar el eje de yaw.
+
+Si bien en el Plan de Proyecto inicial se propuso utilizar un sensor MPU9250 de 9 ejes, las dificultades para conseguirlo y el mal funcionamiento de las unidades disponibles llevaron a adoptar como solución definitiva la combinación de un sensor MPU6050 (acelerómetro y giroscopio de 3 ejes con DMP) junto a un magnetómetro QMC5883L. Ambos módulos se conectan mediante el bus I²C a un microcontrolador ESP32.
+
+El ESP32 opera como punto de acceso Wi-Fi (Access Point) y servidor WebSocket, transmitiendo las orientaciones estimadas a una computadora a una frecuencia objetivo de 50 Hz. Finalmente, una interfaz web local desarrollada con Three.js y Chart.js muestra simultáneamente dos modelos tridimensionales de la mano, uno por cada ruta de estimación, junto con gráficos comparativos de los ángulos de roll, pitch y yaw, permitiendo evaluar sus diferencias bajo distintas condiciones de movimiento.
+
 
 = Presentación esquemática del proyecto
 == Procesos y funciones
@@ -89,6 +105,40 @@ La comunicación es bidireccional. El ESP32 envía las muestras y la interfaz en
 La interfaz es una página web local que se conecta por WebSocket al ESP32. Para cada muestra recibida se muestran dos manos construidas por código con Three.js a partir de los cuaterniones recibidos y se actualizan tres gráficos, uno por roll, pitch y yaw, que superponen ambas estimaciones sobre una ventana de las últimas 400 muestras y escala fija de ±180°. Los ángulos de Euler se calculan a partir del cuaternión en los ejes del guante.
 
 Además, como el yaw absoluto del DMP y el del filtro no tienen por qué coincidir, la intrfaz cuenta con un botón _Fijar referencia_ que guarda la orientación actual de cada estimación. Desde ese momento se muestra la rotación relativa a ella, sin la parte de yaw de la referencia, de modo que ambas manos partan alineadas.
+
+== Esquema conexiones de hardware 
+
+El hardware está compuesto por una placa de desarrollo ESP32, un módulo MPU6050 y un magnetómetro QMC5883L. Los tres módulos se montan sobre una placa perforada, que permite realizar las conexiones y mantener el conjunto integrado.
+
+Ambos sensores se conectan al ESP32 mediante el bus I²C y comparten las líneas de datos (SDA), reloj (SCL), alimentación de 3,3 V y masa (GND). Además, el pin INT del MPU6050 se conecta a GPIO23 para indicar la disponibilidad de nuevos paquetes del DMP. La @fig-conexiones muestra el esquema del montaje y la Tabla  @tab-pines detalla la asignación de pines.
+
+#figure(
+  image("esquema-conexiones.svg", width: 100%),
+  caption: [Esquemático de conexiones entre los tres módulos.],
+) <fig-conexiones>
+
+#figure(
+  {
+    set text(size: 10pt)
+    table(
+      columns: (1fr, 1fr, 1fr, 1.7fr),
+      inset: 5pt,
+      stroke: 0.4pt,
+      table.header([*ESP32*], [*MPU6050*], [*QMC5883L*], [*Función*]),
+      [3V3], [VCC], [VCC], [Alimentación de sensores],
+      [GND], [GND], [GND], [Masa común],
+      [GPIO21], [SDA], [SDA], [Datos I²C],
+      [GPIO22], [SCL], [SCL], [Reloj I²C],
+      [GPIO23], [INT], [Sin conexión], [Aviso de paquete del DMP],
+    )
+  },
+  caption: [Asignación de pines del prototipo.],
+  kind: table,
+) <tab-pines>
+
+El MPU6050 utiliza la dirección I²C `0x68`, determinada por el nivel bajo del pin AD0, que en el módulo utilizado se mantiene mediante su configuración interna. os pines auxiliares XDA y XCL del MPU6050 y DRDY del magnetómetro no se utilizan. La lectura del magnetómetro se realiza desde el ciclo de adquisición, sin necesidad de una interrupción adicional.
+
+La alimentación de la placa se realiza mediante USB, que también permite programar el ESP32. Los módulos se conectan a la placa perforada mediante pines hembra, por lo que pueden reemplazarse sin modificar el resto del montaje.
 
 = Documentación del software del proyecto
 El software de este proyecto tiene dos grandes secciones: el firmware, que corre en el ESP32, y la interfaz web, que corre local en cualquier computadora.
@@ -306,6 +356,54 @@ La @tab-bibliotecas lista todo lo que el firmware y la interfaz necesitan, y si 
 ) <tab-bibliotecas>
 
 Las dos bibliotecas que hay que instalar se entregan junto con el código, en el archivo `firmware/dependencias-arduino.zip`. Se pueden extraer en la carpeta `libraries/` de Arduino o instalar desde el Gestor de bibliotecas con esas mismas versiones. Conviene no tener instaladas otras copias de MPU6050 o I2Cdev, para evitar conflictos de `I2Cdev.h`.
+
+=== Carga de firmware
+
+Para cargar el programa en el ESP32, se debe abrir el archivo firmware/firmware.ino desde Arduino IDE.
+
+En el IDE se selecciona la placa ESP32 Dev Module y el puerto correspondiente al dispositivo conectado por USB. Luego se compila el proyecto y se carga el programa en la placa.
+
+Una vez finalizada la carga, se puede abrir el monitor serie a 115200 baudios para observar los mensajes de inicialización y comprobar que el sistema reconozca los sensores.
+
+=== Inicialización y calibración
+
+Al iniciar el sistema, se debe mantener el dispositivo quieto durante la calibración inicial del MPU6050, procurando que su eje Z quede alineado con la dirección de la gravedad, esto permite establecer las condiciones iniciales para la estimación de orientación.
+
+Cuando se utilizan los filtros que incorporan el magnetómetro, también es necesario calibrar el QMC5883L. Para ello, se utiliza la opción de *Calibrar Magnetómetro* en la interfaz y se gira lentamente el dispositivo en todas las distintas direcciones durante aproximadamente 20 segundos. Durante este procedimiento se recomienda alejarlo de imanes, objetos metálicos y otras fuentes de interferencia magnética.
+
+=== Ejecución de la interfaz web
+
+La interfaz se ejecuta desde la computadora y recibe los datos enviados por el ESP32 mediante WebSocket. Para iniciarla, primero se debe abrir una terminal dentro de la carpeta web/ del proyecto y ejecutar:
+
+`python3 -m http.server 8000 --bind 127.0.0.1`
+
+Luego, desde un navegador, se ingresa a la dirección:
+
+`http://127.0.0.1:8000`
+
+Con la placa encendida, la computadora debe conectarse a la red Wi-Fi creada por el ESP32:
+
+`Red: ManoDMP
+Contraseña: mano1234`
+
+Una vez conectada, se utiliza la dirección WebSocket `ws://192.168.4.1:81` para establecer la comunicación con el dispositivo. La interfaz permite iniciar y finalizar la conexión mediante sus controles.
+
+La página web y sus bibliotecas se encuentran almacenadas localmente, por lo que no se necesita conexión a Internet para utilizar el sistema.
+
+=== Verificación del funcionamiento
+
+Una vez establecida la conexión, se puede comprobar el funcionamiento observando los siguientes elementos:
+
+La interfaz indica que se estableció la conexión con el ESP32.
+
+Los modelos 3D responden a los movimientos realizados con el dispositivo.
+
+Se reciben muestras de los sensores, con una frecuencia de transmisión prevista de aproximadamente 50 Hz.
+
+
+Los gráficos de roll, pitch y yaw se actualizan a medida que se reciben nuevas muestras.
+
+Si los modelos no responden o los gráficos no se actualizan, se recomienda comprobar que la placa esté encendida, que la computadora esté conectada a la red ManoDMP y que la dirección WebSocket configurada sea la correcta. También se puede revisar el monitor serie para detectar posibles errores durante la inicialización.
 
 == Access Point y conexión
 El ESP32 funciona como Access Point: crea su propia red Wi-Fi y la computadora se conecta a ella, sin router ni Internet. La @fig-red muestra cómo se conectan los equipos y la @tab-ap, los parámetros configurados en el firmware.
@@ -550,6 +648,40 @@ El video muestra el caso de uso de la sección 3.5.3 con el prototipo físico y 
 - Repositorio del proyecto: #link("https://github.com/tpII/2026-a5-mano-simulada-dmp")[github.com/tpII/2026-a5-mano-simulada-dmp]
 - Bitácora: #link("https://github.com/tpII/2026-a5-mano-simulada-dmp/wiki/BITACORA")[github.com/tpII/2026-a5-mano-simulada-dmp/wiki/BITACORA]
 
+= Evaluación de objetivos y alcance
+
+Al finalizar el proyecto, se compararon los requerimientos definidos en el Plan de Proyecto con las funcionalidades implementadas en el prototipo final. A partir de esta evaluación, se identificaron los objetivos cumplidos, aquellos que debieron modificarse y las funcionalidades adicionales incorporadas durante el desarrollo.
+
+== Objetivos cumplidos
+- Adquisición de mediciones de los sensores: Se implementó la lectura del acelerómetro, giroscopio y magnetómetro mediante el ESP32 y el protocolo I²C. La adquisición se realiza a una frecuencia de 100 Hz, utilizando interrupciones del sensor para detectar nuevos datos.
+
+- Estimación de orientación mediante el DMP: Se incorporó el procesamiento interno del MPU6050, que proporciona una estimación de la orientación mediante cuaterniones.
+
+- Estimación independiente por software: Se implementaron filtros que calculan una segunda estimación de la orientación a partir de las mediciones de los sensores, sin utilizar los resultados del DMP.
+
+- Transmisión inalámbrica de datos: Se estableció una comunicación Wi-Fi entre el ESP32 y la computadora mediante un servidor WebSocket. Se transmite una muestra de cada dos paquetes adquiridos, con una frecuencia objetivo de 50 Hz.
+
+- Visualización y comparación de las estimaciones: Se desarrolló una interfaz web que muestra simultáneamente ambas orientaciones mediante modelos 3D de manos y gráficos de los ángulos roll, pitch y yaw.
+
+- Selección de métodos de estimación: Se incorporaron tres alternativas de filtrado seleccionables desde la interfaz: filtro complementario sin magnetómetro, filtro complementario con magnetómetro y filtro de Kalman.
+
+- Comunicación mediante I²C: Se utilizó este protocolo para conectar el ESP32 con los sensores y adquirir sus mediciones.
+
+== Objetivos modificados
+
+Uso del sensor MPU9250: El plan original contemplaba utilizar un único módulo MPU9250, que integra acelerómetro, giroscopio y magnetómetro. Para este proyecto se reemplazó por un MPU6050, que incorpora acelerómetro, giroscopio y DMP, junto con un magnetómetro externo QMC5883L. De esta manera, se mantuvieron las capacidades de medición necesarias, aunque con una configuración de hardware diferente a la prevista.
+
+== Funcionalidades agregadas
+
+Durante el desarrollo se incorporaron características que no estaban contempladas en los requerimientos iniciales y que permitieron mejorar el funcionamiento y la utilización del sistema.
+
+- Calibración del magnetómetro: Se desarrolló una rutina de calibración que obtiene los valores mínimos y máximos de cada eje del QMC5883L, calcula las correcciones correspondientes y almacena los parámetros en la memoria no volátil del ESP32.
+
+- Recalibración del DMP: Se incorporó la posibilidad de solicitar desde la interfaz una nueva calibración de los offsets del acelerómetro y el giroscopio del MPU6050, sin necesidad de reiniciar el dispositivo.
+
+- Alineación de referencia inicial: Se agregó el botón *Fijar referencia*, que permite tomar la orientación actual como punto de partida y comparar las variaciones de ambas estimaciones desde una misma referencia.
+
+- Montaje: Se integraron los componentes electrónicos en una placa perforada sujeta mediante una cinta elástica al dorso de la mano, facilitando el uso y la demostración del prototipo.
 
 #pagebreak()
 #counter(heading).update(0)

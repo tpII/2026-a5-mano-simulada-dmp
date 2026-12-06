@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { OrbitControls } from 'three/addons/OrbitControls.js';
 import { crearMano, PALETAS } from './mano.js';
 import { crearConexion } from './conexion.js';
 import { crearGraficos } from './graficos.js';
@@ -28,11 +27,6 @@ const sc = new THREE.Scene();
 const cam = new THREE.PerspectiveCamera(38, 1, .1, 100);
 
 cam.up.set(0, 0, 1);   // arriba = +Z, igual que el sensor
-
-const ctl = new OrbitControls(cam, renderer.domElement);
-
-ctl.enableDamping = true;
-ctl.target.set(0, 0, 0);
 
 const manos = {
     dmp: crearMano(PALETAS.dmp),
@@ -114,31 +108,28 @@ piso.rotation.x = Math.PI / 2;
 piso.position.z = -3;
 sc.add(piso);
 
-function vistaInicial() {
-    const asp = escena.clientWidth / escena.clientHeight;
-
-    cam.position.set(0, -Math.max(10.5, 10.5 * 1.7 / asp), 5);
-    ctl.target.set(0, 0, 0);
-    ctl.update();
-}
-
-new ResizeObserver(() => {
+// Cámara fija: conserva +Z hacia arriba y la vista desde detrás de la muñeca.
+function ajustarCamara() {
     const w = escena.clientWidth;
     const h = escena.clientHeight;
+    if (w <= 0 || h <= 0) return;
 
     renderer.setSize(w, h);
     cam.aspect = w / h;
+    cam.zoom = 1.15; // Acerca el encuadre sin cambiar la escala de las manos.
+    cam.position.set(0, -Math.max(10.5, 10.5 * 1.7 / cam.aspect), 5);
+    cam.lookAt(0, 0, 0);
     cam.updateProjectionMatrix();
-}).observe(escena);
+}
 
-vistaInicial();
+new ResizeObserver(ajustarCamara).observe(escena);
+ajustarCamara();
 
 renderer.setAnimationLoop(() => {
     for (const k of ['dmp', 'sw']) {
         manos[k].quaternion.slerp(objetivo[k], .4);
     }
 
-    ctl.update();
     renderer.render(sc, cam);
 });
 
@@ -313,8 +304,6 @@ $('btnCalMag').onclick = () => {
         cmd: 'calibrarMag'
     });
 };
-
-$('btnCam').onclick = vistaInicial;
 
 setInterval(() => gr.dibujar(), 70);
 

@@ -494,6 +494,26 @@ La red se crea al encender el ESP32, dentro de `wifiIniciar()`, y el servidor We
 
 A diferencia del informe de noviembre, el firmware ya no se conecta a una red local ni se anuncia por mDNS: la única forma de acceso es la red `ManoDMP`. Mientras la computadora está conectada a ella no tiene Internet, lo que no afecta al sistema porque la página y sus bibliotecas son locales.
 
+== Caso de uso
+A continuación se detalla el caso de uso en que el usuario selecciona el filtro kalman.
+#figure(
+  image("../../imagenes/kalman_caso_uso.png", width: 100%),
+  caption: [
+    Caso de uso para la selección del filtro Kalman.
+  ],
+  kind: image,
+) <fig-caso-de-uso>
+
+El caso comienza cuando el usuario elige "Kalman" en el selector de filtro de la interfaz. El evento onchange invoca con.filtro("kalman") (conexion.js), que guarda el filtro activo y envía al ESP32, por WebSocket, el comando {"cmd":"filtro","valor":"kalman"}.
+
+En el firmware, manejarComando() (wifi_ws.cpp) interpreta el mensaje y llama a filtroCambiarModo(MODO_KALMAN). Esta función actualiza la variable global modo y pone filtroIniciado en false, de modo que el próximo paquete reinicie los filtros desde la lectura actual del sensor.
+
+Luego se ejecuta el ciclo principal. Cuando el MPU6050 termina de procesar una muestra, activa su pin INT y la interrupción isrDmp() marca paqueteListo = true y actualiza las variables de tiempo y número de muestra. En loop(), mpuLeerPaquete() lee por I²C el cuaternión del DMP junto con las lecturas crudas del acelerómetro y el giroscopio, y magLeer() obtiene el campo magnético del QMC5883L. Con filtroIniciado en false, filtroIniciar() calcula roll y pitch a partir del acelerómetro y el yaw a partir del magnetómetro, y con ellos inicializa kalmanIniciar().
+
+En los paquetes siguientes, filtroActualizar() llama a kalmanActualizar(). Esta función predice roll, pitch y yaw integrando las velocidades angulares del giroscopio, y corrige roll y pitch con el acelerómetro (solo si su módulo es cercano a 1 g) y el yaw con el magnetómetro. Finalmente, enviarMuestra() convierte los ángulos del filtro en un cuaternión mediante kalmanCuaternion() y envía un JSON con ambos cuaterniones (DMP y software).
+
+En la interfaz, onDato() (main.js) recibe el paquete, aplica la referencia, orienta las dos manos 3D, calcula los ángulos de Euler, y agrega los datos a los gráficos.
+
 = Documentación relacionada
 
 

@@ -110,7 +110,7 @@ Además, como el yaw absoluto del DMP y el del filtro no tienen por qué coincid
 
 El hardware está compuesto por una placa de desarrollo ESP32, un módulo MPU6050 y un magnetómetro QMC5883L. Los tres módulos se montan sobre una placa perforada, que permite realizar las conexiones y mantener el conjunto integrado.
 
-Ambos sensores se conectan al ESP32 mediante el bus I²C y comparten las líneas de datos (SDA), reloj (SCL), alimentación de 3,3 V y masa (GND). Además, el pin INT del MPU6050 se conecta a GPIO23 para indicar la disponibilidad de nuevos paquetes del DMP. La @fig-conexiones muestra el esquema del montaje y la Tabla  @tab-pines detalla la asignación de pines.
+Ambos sensores se conectan al ESP32 mediante el bus I²C y comparten las líneas de datos (SDA), reloj (SCL), alimentación de 3,3 V y masa (GND). Además, el pin INT del MPU6050 se conecta a GPIO23 para indicar la disponibilidad de nuevos paquetes del DMP. La @fig-conexiones muestra el esquema del montaje y la @tab-pines detalla la asignación de pines.
 
 #figure(
   image("esquema-conexiones.svg", width: 100%),
@@ -720,7 +720,6 @@ En la @tab-materiales se presenta la lista de materiales y presupuesto del proye
     [1], [#link("https://www.mercadolibre.com.ar/esp32-nodemcu-wroom32-38-pines-usbc-wifi-bluetooth-arduino/up/MLAU5001930260?pdp_filters=item_id:MLA3878662278")[ESP32 NodeMCU WROOM-32]], [Sí], [\$20.700],
     [1], [#link("https://www.zur3d.com.ar/producto/mpu-6050-acelerometro-giroscopio-3-ejes/")[MPU6050]], [Sí], [\$6.000],
     [1], [#link("https://www.mercadolibre.com.ar/sensor-magnetico-3-ejes-hmc5883l-brujula-i2c-candy-ho-arduino-gy273/p/MLA46859560")[Magnetómetro QMC5883L]], [Sí], [\$7.266],
-    [1], [Guante para montaje del sistema], [Pendiente], [A definir],
     [1], [Juego de cables Dupont x10], [Sí], [—],
     [1], [Cable MicroUSB para alimentación y programación], [Sí], [—],
     [1], [OPCIONAL: Batería para alimentación portátil], [Sí], [—],

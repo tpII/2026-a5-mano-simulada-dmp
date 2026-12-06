@@ -1,0 +1,26 @@
+﻿.
+│   firmware.ino
+└───src
+    │   config.h
+    │   tipos.h
+    ├───calibracion
+    │       calibracion_mag.cpp
+    │       calibracion_mag.h
+    ├───comunicacion
+    │       wifi_ws.cpp
+    │       wifi_ws.h
+    ├───filtros
+    │       complementario.cpp
+    │       complementario.h
+    │       filtros.cpp
+    │       filtros.h
+    │       kalman.cpp
+    │       kalman.h
+    ├───matematica
+    │       matematica.cpp
+    │       matematica.h
+    └───sensores
+            mpu6050.cpp
+            mpu6050.h
+            qmc5883l.cpp
+            qmc5883l.h

@@ -1,0 +1,14 @@
+﻿.
+│   index.html
+├───estilos
+│       estilo.css
+├───js
+│       conexion.js
+│       cuat.js
+│       graficos.js
+│       main.js
+│       mano.js
+└───vendor
+        chart.umd.min.js
+        three.core.js
+        three.module.js

@@ -42,9 +42,6 @@ static void procesarPaquete(const Quaternion &dmp, const VectorInt16 &aRaw, cons
   const float conversionRad = (PI / 180.0f) / factorGiro;
   Vec3 w = {gRaw.x * conversionRad, gRaw.y * conversionRad, gRaw.z * conversionRad};
 
-  if (!filtroIniciado || modo != MODO_COMP || magCalibrando)
-    magLeer();
-
   // dt entre interrupciones consecutivas
   float dt = (uint32_t)(tUs - ultimoUs) * 1e-6f;
   ultimoUs = tUs;
@@ -92,6 +89,10 @@ void loop()
   Quaternion dmp;
   VectorInt16 aRaw, gRaw;
   uint32_t tUs, nPaq;
-  if (mpuLeerPaquete(dmp, aRaw, gRaw, tUs, nPaq))
+  if (mpuLeerPaquete(dmp, aRaw, gRaw, tUs, nPaq)) {
+    if (!filtroIniciado || modo != MODO_COMP || magCalibrando)
+      magLeer();
+
     procesarPaquete(dmp, aRaw, gRaw, tUs, nPaq);
+  }
 }

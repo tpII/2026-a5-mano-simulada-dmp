@@ -17,8 +17,8 @@ void kalman1dIniciar(Kalman1D &k, float anguloInicial)
     k.P[1][0] = 0.0f;
     k.P[1][1] = 0.01f;
 
-    k.Q_angle = 3e-7f; //0.0005f;
-    k.Q_gyro = 9e-7f; //0.001f;
+    k.Q_angulo = 3e-7f; //0.0005f;
+    k.Q_bias = 9e-7f; //0.001f;
     k.R_measure = 9e-6f; //0.20f;
 }
 void kalman1dPredecir(Kalman1D &k, float w_leida, float dt)
@@ -26,10 +26,10 @@ void kalman1dPredecir(Kalman1D &k, float w_leida, float dt)
     k.w = w_leida - k.bias;
     k.angulo += dt * k.w;
 
-    k.P[0][0] += dt * (dt * k.P[1][1] - k.P[0][1] - k.P[1][0] + k.Q_angle);
+    k.P[0][0] += dt * (dt * k.P[1][1] - k.P[0][1] - k.P[1][0] + k.Q_angulo);
     k.P[0][1] -= dt * k.P[1][1];
     k.P[1][0] -= dt * k.P[1][1];
-    k.P[1][1] += k.Q_gyro * dt;
+    k.P[1][1] += k.Q_bias * dt;
 }
 
 void kalman1dCorregir(Kalman1D &k, float angulo_leido)
@@ -56,6 +56,7 @@ void kalmanIniciar(float roll, float pitch, float yaw)
     kalman1dIniciar(kalmanRoll, roll);
     kalman1dIniciar(kalmanPitch, pitch);
     kalman1dIniciar(kalmanYaw, yaw);
+    kalmanYaw.R_measure = 9e-5f; // Aumento R_measure porque el magnetómetro es más ruidoso
 }
 
 void kalmanActualizar(const Vec3 &a, const Vec3 &w, float dt)

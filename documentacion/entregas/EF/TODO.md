@@ -1,7 +1,5 @@
 1. Firmware
 
-Bugs / cosas que probablemente fallan
-
 - mpuRecalibrar() bloquea el loop varios segundos. CalibrateAccel/Gyro(6) corren sin que wsLoop() atienda nada, y el cliente puede desconectarse por timeout. Conviene enviar {"estado":"calibrando_dmp"} antes y listo_dmp después, y hacer ws.loop() alrededor de la calibración. También falta mpu.getIntStatus() después de resetFIFO() para limpiar el estado de interrupción.
 
 - La calibración del magnetómetro puede quedar colgada para siempre. magFinalizarCalibracion() solo se llama desde magActualizarCalibracion(), que solo se llama desde magLeer() si la lectura I2C anduvo. Si el QMC falla durante la calibración, magCalibrando queda en true. El chequeo de los 20 s debería estar en el loop, no en el camino de lectura.

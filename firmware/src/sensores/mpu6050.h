@@ -7,10 +7,6 @@
 extern uint8_t fifoBuffer[64];
 
 extern volatile bool paqueteListo;
-//extern volatile uint32_t tIsrUs;
-//extern volatile uint32_t nIsr;
-//extern volatile uint16_t paquetesPendientes;
-
 extern bool dmpListo;
 
 extern float factorGiro;

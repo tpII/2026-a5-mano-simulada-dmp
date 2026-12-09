@@ -5,8 +5,8 @@
 static MPU6050 mpu;
 uint8_t fifoBuffer[64];
 
-float factorGiro = 16.4f;
-float factorAcel = 16384.0f;
+float factorGiro;
+float factorAcel;
 
 volatile bool paqueteListo = false;
 bool dmpListo = false;
@@ -54,8 +54,8 @@ bool mpuIniciar()
     attachInterrupt(digitalPinToInterrupt(PIN_INT), isrDmp, RISING);
     mpu.getIntStatus();
 
-    factorGiro = 131.0f / (1 << mpu.getFullScaleGyroRange());
-    factorAcel = 16384.0f / (1 << mpu.getFullScaleAccelRange());
+    factorGiro = 131.0f / (1 << mpu.getFullScaleGyroRange()); // ±2000°/s -> gyroRange=3 -> factorGiro = (2^15) / 2000 = (2^15) / (250*(1<<3))
+    factorAcel = 16384.0f / (1 << mpu.getFullScaleAccelRange()); // ±2g - > accelRange=0 -> factorAccel = (2^15) / 2 = (2^15) / (2*(1<<0))
     return true;
 }
 
@@ -81,6 +81,7 @@ bool mpuLeerPaquete(Quaternion &dmp, VectorInt16 &aRaw, VectorInt16 &gRaw, uint3
 
     if (!mpu.dmpGetCurrentFIFOPacket(fifoBuffer))
         return false;
+        
     mpu.dmpGetQuaternion(&dmp, fifoBuffer);
     mpu.getMotion6(&aRaw.x, &aRaw.y, &aRaw.z, &gRaw.x, &gRaw.y, &gRaw.z);
     return true;

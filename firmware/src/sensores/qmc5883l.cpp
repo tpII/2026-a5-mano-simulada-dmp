@@ -15,7 +15,7 @@ bool magIniciar()
         return false;
     Wire.beginTransmission(QMC_ADDR);
     Wire.write(0x09);
-    Wire.write(0x19);
+    Wire.write(0x19); // modo continuo, 100Hz, rango ±8G, sobremuestreo 512
     return Wire.endTransmission() == 0;
 }
 

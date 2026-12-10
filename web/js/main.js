@@ -330,7 +330,7 @@ setInterval(() => {
     $('perdidos').textContent = S.perdidos;
 
     if (S.ult && vivo) { // no mostrar lecturas viejas como actuales
-        const { e1, e2, div } = S.ult;
+        const { e1, e2 } = S.ult;
 
         [['d', e1], ['s', e2]].forEach(([p, e]) => {
             $(p + 'R').textContent = f1(e.roll);
@@ -338,7 +338,6 @@ setInterval(() => {
             $(p + 'Y').textContent = f1(e.yaw);
         });
 
-        $('div').textContent = div.toFixed(1) + '°';
     }
 
     const s = E.on ? (ahora - E.t0) / 1000 : 0;

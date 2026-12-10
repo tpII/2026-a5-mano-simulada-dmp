@@ -637,7 +637,8 @@ La @fig-interfazz muestra la interfaz web y la @tab-interfazz explica cada una d
 
 == Video, bitácora y código fuente
 
-El video muestra el caso de uso de la sección 3.5.3 con el prototipo físico y la interfaz.
+El #link("https://drive.google.com/file/d/1-Y5EfF9S0hd-py5gGncF5wxDVuWeQgAp/view?usp=sharing")[video] muestra el caso de uso de la sección 3.5.3 con el prototipo físico y la interfaz.
+
 
 - Repositorio del proyecto: #link("https://github.com/tpII/2026-a5-mano-simulada-dmp")[github.com/tpII/2026-a5-mano-simulada-dmp]
 - Bitácora: #link("https://github.com/tpII/2026-a5-mano-simulada-dmp/wiki/BITACORA")[github.com/tpII/2026-a5-mano-simulada-dmp/wiki/BITACORA]
